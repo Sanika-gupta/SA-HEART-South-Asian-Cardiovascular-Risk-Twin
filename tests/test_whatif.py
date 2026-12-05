@@ -122,3 +122,27 @@ class TestWHOEngine:
         assert result.ci_low is not None
         assert result.ci_high is not None
         assert result.ci_low <= result.ci_high
+
+
+class TestNHANESCoxEngine:
+    def test_cox_engine_bp_and_smoking_reduce_risk(self):
+        from tests.test_nhanes import _make_synthetic_cohort
+        from src.models.nhanes_cox import train_nhanes_cox
+        from src.whatif.engine import NHANESCoxEngine
+
+        cohort = _make_synthetic_cohort(n=500, seed=42)
+        cph = train_nhanes_cox(cohort)
+        engine = NHANESCoxEngine(cph)
+
+        patient = {
+            "age": 60, "sex": 1, "sbp": 170, "dbp": 95,
+            "bmi": 28, "smoking": 1, "diabetes": 0, "cholesterol": 210,
+        }
+        res = engine.simulate(
+            patient,
+            ["reduce_bp", "quit_smoking"],
+            {"bp_reduction_mmhg": 20},
+        )
+        assert res.projected_risk < res.baseline_risk
+        assert res.risk_reduction_pct > 0
+        assert len(res.interventions_applied) == 2

@@ -1,3 +1,40 @@
 {
   "reproducibility": {
-    "concordance_match": 
+    "concordance_match": true,
+    "original_concordance": 0.8222,
+    "retrained_concordance": 0.8222
+  },
+  "holdout_70_30": {
+    "train_n": 6886,
+    "test_n": 2787,
+    "train_concordance": 0.8239,
+    "test_concordance": 0.818,
+    "train_auc_10yr": 0.8795,
+    "test_auc_10yr": 0.8774,
+    "test_brier_10yr": 0.085,
+    "overfitting_gap": 0.0059
+  },
+  "lasi_cross_sectional_check": {
+    "note": "Single-visit prevalent chronic heart disease check on real LASI Wave 1",
+    "n_subjects": 65889,
+    "auc_prevalent_hd": 0.6655,
+    "decile_calibration_r": 0.8928,
+    "risk_hd_vs_no_hd": "0.1285 vs 0.0784",
+    "age_monotonic": true
+  },
+  "temporal": {
+    "early_sbp_hr": 1.0035,
+    "late_sbp_hr": 1.0136
+  },
+  "bootstrap_50": {
+    "sbp_hr_95ci": [
+      1.0085,
+      1.0133
+    ],
+    "age_hr_mean": 1.094,
+    "smoking_hr_mean": 1.4819,
+    "all_sbp_hr_above_1": true
+  },
+  "total_pass": 38,
+  "total_fail": 0
+}

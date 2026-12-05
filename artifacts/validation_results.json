@@ -2,82 +2,82 @@
   "data_source": "NHANES III (1988-1994) + mortality through 2019",
   "n_total": 9673,
   "n_10yr_eval": 8258,
-  "n_events_10yr": 2448,
+  "n_events_10yr": 1117,
   "discrimination": {
     "cox_transfer": {
-      "auc": 0.8181630232414251,
-      "ci_low": 0.8086510793270065,
-      "ci_high": 0.827408602662033,
+      "auc": 0.8785671203787828,
+      "ci_low": 0.8688466959358332,
+      "ci_high": 0.8889343722829768,
       "n_bootstrap": 1000
     },
     "logistic_crosssectional": {
-      "auc": 0.8191351892162488,
-      "ci_low": 0.8095907418755908,
-      "ci_high": 0.8286551930176944,
+      "auc": 0.8798528978322188,
+      "ci_low": 0.8699703637956263,
+      "ci_high": 0.8900146998607994,
       "n_bootstrap": 1000
     },
     "subgroup_auc_sex": {
       "Female": {
-        "auc": 0.8275336469087535,
-        "ci_low": 0.8144833357075606,
-        "ci_high": 0.8404984651616297,
+        "auc": 0.8860068351849472,
+        "ci_low": 0.8726162487469408,
+        "ci_high": 0.8995362603120587,
         "n_bootstrap": 500,
         "n": 4405,
-        "n_events": 1231
+        "n_events": 512
       },
       "Male": {
-        "auc": 0.8066316460162868,
-        "ci_low": 0.7931760239661574,
-        "ci_high": 0.8198453432877918,
+        "auc": 0.8694021495745634,
+        "ci_low": 0.8529946055865415,
+        "ci_high": 0.8826724875496712,
         "n_bootstrap": 500,
         "n": 3853,
-        "n_events": 1217
+        "n_events": 605
       }
     }
   },
   "calibration": {
     "cox_transfer": {
-      "eo_ratio": 0.39804173184393493,
-      "slope": 0.9748153887794198,
-      "intercept": 1.4661034507661266,
-      "hosmer_lemeshow_chi2": 3493.8035055405053,
+      "eo_ratio": 0.8727682200663153,
+      "slope": 1.2934439227902501,
+      "intercept": 0.6274985426813103,
+      "hosmer_lemeshow_chi2": 106.66337066220144,
       "hosmer_lemeshow_p": 0.0
     },
     "logistic_crosssectional": {
-      "eo_ratio": 1.0000211291613752,
-      "slope": 1.0009997837536373
+      "eo_ratio": 0.999686695155063,
+      "slope": 1.002022387763375
     }
   },
   "dca": {
     "cox_useful_range": {
       "useful": true,
-      "range_low": 0.21000000000000002,
+      "range_low": 0.01,
       "range_high": 0.49,
-      "peak_threshold": 0.21000000000000002
+      "peak_threshold": 0.01
     },
     "logistic_useful_range": {
       "useful": true,
-      "range_low": 0.02,
+      "range_low": 0.01,
       "range_high": 0.49,
-      "peak_threshold": 0.02
+      "peak_threshold": 0.01
     }
   },
   "nri": {
     "categorical": {
-      "event_nri": -0.5310457516339869,
-      "nonevent_nri": 0.7478485370051635,
-      "total_nri": 0.2168027853711766,
-      "events_reclassified_up": 0,
-      "events_reclassified_down": 1300,
-      "nonevents_reclassified_down": 4345,
-      "nonevents_reclassified_up": 0,
-      "n_events": 2448,
-      "n_nonevents": 5810
+      "event_nri": -0.046553267681289166,
+      "nonevent_nri": -0.022685898333566726,
+      "total_nri": -0.06923916601485589,
+      "events_reclassified_up": 30,
+      "events_reclassified_down": 82,
+      "nonevents_reclassified_down": 356,
+      "nonevents_reclassified_up": 518,
+      "n_events": 1117,
+      "n_nonevents": 7141
     },
     "continuous": {
-      "event_nri": -1.0,
-      "nonevent_nri": 1.0,
-      "total_nri": 0.0
+      "event_nri": -0.7117278424350939,
+      "nonevent_nri": -0.43005181347150256,
+      "total_nri": -1.1417796559065965
     }
   },
   "fairness": {
@@ -87,81 +87,90 @@
       "sex": {
         "Female": {
           "n": 4405,
-          "n_events": 1231,
-          "prevalence": 0.2794551645856981,
-          "auc": 0.8275336469087535,
-          "eo_ratio": 0.3860178145390405,
-          "tpr_at_10pct": 0.6969943135662063,
-          "fpr_at_10pct": 0.20226843100189035
+          "n_events": 512,
+          "prevalence": 0.11623155505107832,
+          "auc": 0.8860068351849472,
+          "eo_ratio": 0.9290012865973909,
+          "tpr_at_10pct": 0.875,
+          "fpr_at_10pct": 0.27022861546365273
         },
         "Male": {
           "n": 3853,
-          "n_events": 1217,
-          "prevalence": 0.3158577731637685,
-          "auc": 0.8066316460162868,
-          "eo_ratio": 0.41020396865767783,
-          "tpr_at_10pct": 0.7082990961380444,
-          "fpr_at_10pct": 0.2477238239757208
+          "n_events": 605,
+          "prevalence": 0.15702050350376331,
+          "auc": 0.8694021495745634,
+          "eo_ratio": 0.825179244754066,
+          "tpr_at_10pct": 0.8661157024793389,
+          "fpr_at_10pct": 0.30387931034482757
         }
       },
       "age_band": {
         "40-49": {
           "n": 2482,
-          "n_events": 199,
-          "prevalence": 0.08017727639000806,
-          "auc": 0.7200809126667063,
-          "eo_ratio": 0.1883839151794328,
+          "n_events": 36,
+          "prevalence": 0.014504431909750202,
+          "auc": 0.8033410556918325,
+          "eo_ratio": 1.0366903270049799,
           "tpr_at_10pct": 0.0,
           "fpr_at_10pct": 0.0
         },
         "50-59": {
           "n": 1711,
-          "n_events": 262,
-          "prevalence": 0.15312682641729983,
-          "auc": 0.7035623409669212,
-          "eo_ratio": 0.27488001111660865,
-          "tpr_at_10pct": 0.04961832061068702,
-          "fpr_at_10pct": 0.012422360248447204
+          "n_events": 57,
+          "prevalence": 0.03331385154880187,
+          "auc": 0.764441333078767,
+          "eo_ratio": 1.2641217341066908,
+          "tpr_at_10pct": 0.10526315789473684,
+          "fpr_at_10pct": 0.018137847642079808
         },
         "60-69": {
           "n": 1949,
-          "n_events": 657,
-          "prevalence": 0.3370959466393022,
-          "auc": 0.6364426207878009,
-          "eo_ratio": 0.31794705716091404,
-          "tpr_at_10pct": 0.5844748858447488,
-          "fpr_at_10pct": 0.39164086687306504
+          "n_events": 201,
+          "prevalence": 0.10312981015905592,
+          "auc": 0.7085425276364175,
+          "eo_ratio": 1.037568382011369,
+          "tpr_at_10pct": 0.7213930348258707,
+          "fpr_at_10pct": 0.4204805491990847
         },
         "70+": {
           "n": 2116,
-          "n_events": 1330,
-          "prevalence": 0.6285444234404537,
-          "auc": 0.6652021274560447,
-          "eo_ratio": 0.49323908343306294,
-          "tpr_at_10pct": 0.9947368421052631,
-          "fpr_at_10pct": 0.9809160305343512
+          "n_events": 823,
+          "prevalence": 0.3889413988657845,
+          "auc": 0.7456234570859633,
+          "eo_ratio": 0.7982443091294389,
+          "tpr_at_10pct": 0.9975698663426489,
+          "fpr_at_10pct": 0.9853054911059551
         }
       },
       "diabetes": {
         "Diabetic": {
-          "n": 1440,
-          "n_events": 621,
-          "prevalence": 0.43125,
-          "auc": 0.7441343769846185,
-          "eo_ratio": 0.4437077916816561,
-          "tpr_at_10pct": 0.7906602254428341,
-          "fpr_at_10pct": 0.45054945054945056
+          "n": 1308,
+          "n_events": 308,
+          "prevalence": 0.23547400611620795,
+          "auc": 0.8144870129870131,
+          "eo_ratio": 0.8333382583536494,
+          "tpr_at_10pct": 0.9123376623376623,
+          "fpr_at_10pct": 0.511
         },
         "Non-diabetic": {
-          "n": 6818,
-          "n_events": 1827,
-          "prevalence": 0.2679671457905544,
-          "auc": 0.8265994827909723,
-          "eo_ratio": 0.38251977061830555,
-          "tpr_at_10pct": 0.6726874657909141,
-          "fpr_at_10pct": 0.18553396113003406
+          "n": 6950,
+          "n_events": 809,
+          "prevalence": 0.11640287769784173,
+          "auc": 0.8862763379494126,
+          "eo_ratio": 0.887779874216502,
+          "tpr_at_10pct": 0.8541409147095179,
+          "fpr_at_10pct": 0.24881941051945938
         }
       }
     }
+  },
+  "lasi_prevalent_check": {
+    "note": "Single-visit cross-sectional check against prevalent chronic heart disease (not 10-year prospective validation)",
+    "n_total": 66859,
+    "n_evaluated": 65894,
+    "n_prevalent_cases": 2229,
+    "auc_prevalent_hd": 0.6654625382687257,
+    "mean_risk_hd": 0.1284881836218975,
+    "mean_risk_no_hd": 0.07841724967136497
   }
 }

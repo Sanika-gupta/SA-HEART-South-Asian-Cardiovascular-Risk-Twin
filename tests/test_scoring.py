@@ -17,7 +17,8 @@ def _get_trained_scorer():
 
 class TestUnifiedScorer:
     @pytest.fixture(scope="class")
-    def scorer(self):
+    @classmethod
+    def scorer(cls):
         return _get_trained_scorer()
 
     def test_score_returns_models(self, scorer):

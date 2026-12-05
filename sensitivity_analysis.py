@@ -95,7 +95,7 @@ def run_cox_analysis(cohort, features, label=""):
     """Train Cox model and return key metrics."""
     complete = cohort.dropna(subset=features + ['cvd_death', 'followup_years']).copy()
 
-    cph = CoxPHFitter()
+    cph = CoxPHFitter(penalizer=0.01)
     cph.fit(
         complete[features + ['cvd_death', 'followup_years']],
         duration_col='followup_years',
@@ -177,12 +177,11 @@ if __name__ == "__main__":
     merged = merged.merge(mort_df[['seqn', 'cvd_death', 'dead', 'followup_years']], on='seqn', how='inner')
     merged = merged.merge(cvd_flags, on='seqn', how='left')
 
-    # Apply same filters as original
+    # Apply same filters as parse_nhanes3.py (default diabetes = SR + HbA1c >= 6.5%)
     merged = merged[merged['age'] >= 40].copy()
     merged['sex'] = (merged['sex'] == 1).astype(int)
     merged['diabetes'] = (
         (merged['diabetes_sr'] == 1) |
-        (merged['glucose'] >= 126) |
         (merged['hba1c'] >= 6.5)
     ).astype(int)
     merged = merged.dropna(subset=['sbp', 'bmi', 'followup_years'])
@@ -195,9 +194,9 @@ if __name__ == "__main__":
     print(f"Pre-existing CVD: {merged['preexisting_cvd'].sum():,} ({merged['preexisting_cvd'].mean()*100:.1f}%)")
 
     # ============================================================
-    # Analysis 1: Full cohort (baseline — same as current)
+    # Analysis 1: Full cohort (new default: SR + HbA1c >= 6.5%)
     # ============================================================
-    result_full = run_cox_analysis(merged, features, "FULL COHORT (current)")
+    result_full = run_cox_analysis(merged, features, "FULL COHORT (default: SR + HbA1c >= 6.5%)")
 
     # ============================================================
     # Analysis 2: Exclude pre-existing CVD
@@ -207,26 +206,27 @@ if __name__ == "__main__":
     result_cvdfree = run_cox_analysis(cvd_free, features, "CVD-FREE COHORT (sensitivity)")
 
     # ============================================================
-    # Analysis 3: Diabetes without glucose >= 126 (keep SR + HbA1c only)
+    # Analysis 3: Sensitivity check adding non-fasting serum glucose >= 126
     # ============================================================
-    merged_no_glucose = merged.copy()
-    merged_no_glucose['diabetes'] = (
-        (merged_no_glucose['diabetes_sr'] == 1) |
-        (merged_no_glucose['hba1c'] >= 6.5)
+    merged_with_glucose = merged.copy()
+    merged_with_glucose['diabetes'] = (
+        (merged_with_glucose['diabetes_sr'] == 1) |
+        (merged_with_glucose['glucose'] >= 126) |
+        (merged_with_glucose['hba1c'] >= 6.5)
     ).astype(int)
-    merged_no_glucose['diabetes'] = merged_no_glucose['diabetes'].fillna(0).astype(int)
+    merged_with_glucose['diabetes'] = merged_with_glucose['diabetes'].fillna(0).astype(int)
 
-    n_diab_orig = merged['diabetes'].sum()
-    n_diab_no_gluc = merged_no_glucose['diabetes'].sum()
-    print(f"\nDiabetes counts: with glucose={n_diab_orig:,}, without glucose={n_diab_no_gluc:,} (diff: {n_diab_orig - n_diab_no_gluc:,})")
+    n_diab_default = merged['diabetes'].sum()
+    n_diab_with_gluc = merged_with_glucose['diabetes'].sum()
+    print(f"\nDiabetes counts: default (SR+HbA1c)={n_diab_default:,}, with serum glucose={n_diab_with_gluc:,} (diff: {n_diab_with_gluc - n_diab_default:,})")
 
-    result_no_glucose = run_cox_analysis(merged_no_glucose, features, "DIABETES: SR + HbA1c ONLY (no glucose)")
+    result_with_glucose = run_cox_analysis(merged_with_glucose, features, "DIABETES SENSITIVITY (+ serum glucose >= 126)")
 
     # ============================================================
-    # Combined: CVD-free + no glucose diabetes
+    # Combined: CVD-free + serum glucose diabetes
     # ============================================================
-    cvd_free_no_glucose = merged_no_glucose[merged_no_glucose['preexisting_cvd'] == 0].copy()
-    result_combined = run_cox_analysis(cvd_free_no_glucose, features, "CVD-FREE + DIABETES SR+HbA1c")
+    cvd_free_with_glucose = merged_with_glucose[merged_with_glucose['preexisting_cvd'] == 0].copy()
+    result_combined = run_cox_analysis(cvd_free_with_glucose, features, "CVD-FREE + serum glucose >= 126")
 
     # ============================================================
     # Summary table
@@ -235,27 +235,27 @@ if __name__ == "__main__":
     print("SUMMARY TABLE")
     print("=" * 60)
 
-    header = f"{'Analysis':<35} {'N':>7} {'Events':>7} {'C-index':>8} {'SBP HR':>8} {'AUC':>7}"
+    header = f"{'Analysis':<38} {'N':>7} {'Events':>7} {'C-index':>8} {'SBP HR':>8} {'AUC':>7}"
     print(header)
     print("-" * len(header))
 
     for name, r in [
-        ("Full cohort", result_full),
-        ("CVD-free", result_cvdfree),
-        ("No glucose DM", result_no_glucose),
-        ("CVD-free + no glucose DM", result_combined),
+        ("Full cohort (SR+HbA1c default)", result_full),
+        ("CVD-free (SR+HbA1c)", result_cvdfree),
+        ("Full cohort (+ glucose >= 126)", result_with_glucose),
+        ("CVD-free (+ glucose >= 126)", result_combined),
     ]:
-        print(f"{name:<35} {r['n']:>7,} {r['events_10yr']:>7,} {r['concordance']:>8.4f} {r['sbp_hr']:>8.4f} {r['auc_10yr']:>7.4f}")
+        print(f"{name:<38} {r['n']:>7,} {r['events_10yr']:>7,} {r['concordance']:>8.4f} {r['sbp_hr']:>8.4f} {r['auc_10yr']:>7.4f}")
 
     # Save results
     sensitivity = {
         'full_cohort': result_full,
         'cvd_free': result_cvdfree,
-        'no_glucose_diabetes': result_no_glucose,
-        'cvd_free_no_glucose_diabetes': result_combined,
+        'with_glucose_diabetes': result_with_glucose,
+        'cvd_free_with_glucose_diabetes': result_combined,
         'preexisting_cvd_count': int(merged['preexisting_cvd'].sum()),
-        'diabetes_with_glucose': int(n_diab_orig),
-        'diabetes_without_glucose': int(n_diab_no_gluc),
+        'diabetes_without_glucose': int(n_diab_default),
+        'diabetes_with_glucose': int(n_diab_with_gluc),
     }
 
     with open(ARTIFACTS / "sensitivity_analysis.json", 'w') as f:

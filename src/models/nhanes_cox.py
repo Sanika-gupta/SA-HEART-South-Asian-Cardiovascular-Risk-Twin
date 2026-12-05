@@ -174,7 +174,11 @@ def load_model(path: Path) -> CoxPHFitter:
     return joblib.load(path)
 
 
-def run_nhanes_model_pipeline(cohort: pd.DataFrame, artifacts_dir: Path) -> dict:
+def run_nhanes_model_pipeline(
+    cohort: pd.DataFrame,
+    artifacts_dir: Path,
+    features: Optional[list[str]] = None,
+) -> dict:
     """
     Full pipeline: train Cox model, evaluate, save.
 
@@ -186,7 +190,7 @@ def run_nhanes_model_pipeline(cohort: pd.DataFrame, artifacts_dir: Path) -> dict
     print("=" * 60)
     print("Training NHANES III Cox Proportional Hazards Model")
     print("=" * 60)
-    cph = train_nhanes_cox(cohort)
+    cph = train_nhanes_cox(cohort, features=features)
 
     # Print summary
     print("\n--- Model Summary ---")

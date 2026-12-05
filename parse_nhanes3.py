@@ -136,9 +136,10 @@ def build_cohort(exam_df, adult_df, lab_df, mort_df, min_age=40):
 
     cohort['sex'] = (cohort['sex'] == 1).astype(int)
 
+    # Diabetes: self-reported (HAD1 == 1) OR HbA1c >= 6.5%
+    # (serum glucose SGP is non-fasting/mixed in NHANES III and excluded)
     cohort['diabetes'] = (
         (cohort['diabetes_sr'] == 1) |
-        (cohort['glucose'] >= 126) |
         (cohort['hba1c'] >= 6.5)
     ).astype(int)
 

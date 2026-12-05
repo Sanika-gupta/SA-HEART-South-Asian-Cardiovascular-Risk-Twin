@@ -90,8 +90,8 @@ def compare_directions(
     """
     from scipy.stats import spearmanr
 
-    lasi_corr, lasi_p = spearmanr(sbp, lasi_model_risks)
-    nhanes_corr, nhanes_p = spearmanr(sbp, nhanes_transfer_risks)
+    lasi_corr, lasi_p = spearmanr(sbp, lasi_model_risks, nan_policy="omit")
+    nhanes_corr, nhanes_p = spearmanr(sbp, nhanes_transfer_risks, nan_policy="omit")
 
     return {
         "lasi_sbp_correlation": float(lasi_corr),

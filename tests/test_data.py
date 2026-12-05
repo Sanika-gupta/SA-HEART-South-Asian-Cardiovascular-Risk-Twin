@@ -68,6 +68,38 @@ class TestLASIPipeline:
         df2 = generate_synthetic_lasi(n=100, seed=2)
         assert not df1["sbp"].equals(df2["sbp"])
 
+    def test_standardize_real_lasi_dataframe(self):
+        from src.data.lasi import standardize_lasi_dataframe
+
+        raw = pd.DataFrame({
+            "prim_key": ["1001", "1002"],
+            "household_id": ["H1", "H2"],
+            "age_years": [62, 54],
+            "sex": ["Male", "Female"],
+            "average_systolic_bp_mmHg": [138.0, 124.0],
+            "average_diastolic_bp_mmHg": [84.0, 78.0],
+            "average_pulse_bpm": [72.0, 76.0],
+            "BMI": [24.5, 27.1],
+            "diabetes": ["Yes", "No"],
+            "current_smoking_only": ["Yes", "No"],
+            "current_tobacco_any": ["Yes", "No"],
+            "ever_tobacco": ["Yes", "No"],
+            "vigorous_activity_frequency": ["Hardly ever or never", "Daily"],
+            "moderate_activity_frequency": ["Daily", "Hardly ever or never"],
+            "family_history_heart_disease_any": ["No", "Yes"],
+            "chronic_heart_disease": ["Yes", "No"],
+        })
+        std = standardize_lasi_dataframe(raw)
+        assert std["age"].tolist() == [62, 54]
+        assert std["sex"].tolist() == [1, 0]
+        assert std["sbp"].tolist() == [138.0, 124.0]
+        assert std["dbp"].tolist() == [84.0, 78.0]
+        assert std["bmi"].tolist() == [24.5, 27.1]
+        assert std["diabetes"].tolist() == [1.0, 0.0]
+        assert std["smoking"].tolist() == [1.0, 0.0]
+        assert std["vigorous_activity"].tolist() == [0.0, 1.0]
+        assert std["heart_disease"].tolist() == [1.0, 0.0]
+
 
 class TestWHOChartData:
     def test_all_risk_values_are_fractions(self):

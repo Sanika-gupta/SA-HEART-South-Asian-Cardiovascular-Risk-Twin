@@ -56,8 +56,8 @@ pipe = Pipeline([('scaler', StandardScaler()), ('lr', LogisticRegression(max_ite
 pipe.fit(X[mask_10yr], y_true_10)
 y_pred_logistic = pipe.predict_proba(X[mask_10yr])[:, 1]
 
-print(f"\nBaseline logistic SBP coef: {pipe.named_steps['lr'].coef_[0][features.index('sbp')]:.4f}")
-print(f"  (negative = reverse causation present in cross-sectional model)")
+print(f"\nNHANES 10-year logistic SBP coef: {pipe.named_steps['lr'].coef_[0][features.index('sbp')]:.4f}")
+print("  (positive on longitudinal NHANES III; cross-sectional LASI shows treatment confounding)")
 
 # =================================================================
 # 1. DISCRIMINATION
@@ -220,6 +220,34 @@ validation_results = {
     },
 }
 
+# 6. Cross-sectional prevalent heart disease check on real LASI Wave 1 (if present)
+lasi_full_path = Path("data/processed/lasi_full.csv")
+if lasi_full_path.exists():
+    from sklearn.metrics import roc_auc_score
+    from src.data.lasi import load_lasi_csv
+    lasi = load_lasi_csv(lasi_full_path)
+    smoking_col = "smoking" if "smoking" in lasi.columns else "tobacco_current"
+    lasi_clean = lasi.dropna(subset=["age", "sex", "sbp", "dbp", "bmi", smoking_col, "diabetes", "heart_disease"]).copy()
+    lasi_clean["smoking"] = lasi_clean[smoking_col].astype(int)
+    lasi_X = lasi_clean[features]
+    lasi_risk = 1.0 - cph.predict_survival_function(lasi_X, times=[10.0]).values[0]
+    lasi_y = lasi_clean["heart_disease"].astype(int).values
+    lasi_auc = float(roc_auc_score(lasi_y, lasi_risk))
+    hd_risk = float(lasi_risk[lasi_y == 1].mean())
+    no_hd_risk = float(lasi_risk[lasi_y == 0].mean())
+    print(f"\n6. REAL LASI WAVE 1 CROSS-SECTIONAL CHECK (prevalent heart disease)")
+    print(f"  N = {len(lasi_clean):,} ({int(lasi_y.sum()):,} prevalent cases)")
+    print(f"  Prevalent HD AUC: {lasi_auc:.4f}, mean risk HD={hd_risk:.4f} vs no-HD={no_hd_risk:.4f}")
+    validation_results["lasi_prevalent_check"] = {
+        "note": "Single-visit cross-sectional check against prevalent chronic heart disease (not 10-year prospective validation)",
+        "n_total": int(len(lasi)),
+        "n_evaluated": int(len(lasi_clean)),
+        "n_prevalent_cases": int(lasi_y.sum()),
+        "auc_prevalent_hd": lasi_auc,
+        "mean_risk_hd": hd_risk,
+        "mean_risk_no_hd": no_hd_risk,
+    }
+
 with open(ARTIFACTS / "validation_results.json", 'w') as f:
     json.dump(validation_results, f, indent=2, default=str)
 
@@ -242,6 +270,10 @@ comp['validation'] = {
     'dca_useful': cox_range['useful'],
     'fairness_flags': fair['summary']['n_flags'],
 }
+if "lasi_prevalent_check" in validation_results:
+    existing_lasi = comp.get("lasi_prevalent_check", {})
+    existing_lasi.update(validation_results["lasi_prevalent_check"])
+    comp["lasi_prevalent_check"] = existing_lasi
 
 with open(comp_path, 'w') as f:
     json.dump(comp, f, indent=2, default=str)

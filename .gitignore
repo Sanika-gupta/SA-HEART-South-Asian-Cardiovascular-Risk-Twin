@@ -25,11 +25,14 @@ ENV/
 Thumbs.db
 desktop.ini
 
-# Data (large files — download separately)
+# Data (large / restricted files — download separately)
 data/raw/*.dat
 data/raw/*.DAT
+data/processed/lasi_*.csv
 data/genomics/vcf/
 data/genomics/*.csv
+data/genomics/*.sscore
+data/genomics/*.gz
 tools/plink2.exe
 
 # Pytest
@@ -48,5 +51,5 @@ smoke_test_api.py
 test_api_e2e.py
 node_modules/  
 *.zip  
-/figures/
+/figures/  
 notebooks/  

@@ -5,8 +5,12 @@ echo ============================================
 echo.
 echo Starting FastAPI server...
 echo.
-echo   Dashboard: http://localhost:8001/docs
-echo   Health:    http://localhost:8001/api/health
+echo   App UI:    http://localhost:8000/
+echo   Swagger:   http://localhost:8000/docs
+echo   Health:    http://localhost:8000/api/health
 echo.
-C:\CAD_PulseDigitalTwin\venv\Scripts\python.exe -m uvicorn app.backend.main:app --host 0.0.0.0 --port 8001 --reload
+setlocal
+set "PY_EXE=%~dp0venv\Scripts\python.exe"
+if not exist "%PY_EXE%" set "PY_EXE=python"
+"%PY_EXE%" -m uvicorn app.backend.main:app --host 0.0.0.0 --port 8000 --reload
 pause

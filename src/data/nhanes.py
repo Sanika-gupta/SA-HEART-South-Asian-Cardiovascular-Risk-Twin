@@ -118,20 +118,23 @@ def load_nhanes3_adult(path: Path) -> pd.DataFrame:
 
     cols_needed = {
         "SEQN": "seqn",
-        "HAR1": "diabetes_told",   # Doctor told you have diabetes (1=Yes)
-        "HAR3": "diabetes_age",    # Age when first told
-        "TAR1": "smoked_100",      # Smoked 100+ cigarettes in life (1=Yes)
-        "TAR2": "smoke_now",       # Do you smoke now (1=Yes, 2=No)
+        "HAD1": "diabetes_told",   # Doctor told you have diabetes (1=Yes, 2=No)
+        "HAR1": "smoked_100",      # Smoked 100+ cigarettes in life (1=Yes, 2=No)
+        "HAR3": "smoke_now",       # Do you smoke cigarettes now (1=Yes, 2=No)
     }
 
     available = {k: v for k, v in cols_needed.items() if k in df.columns}
     df = df[list(available.keys())].rename(columns=available)
     df["seqn"] = df["seqn"].astype(int)
 
-    # Derive binary flags
-    df["diabetes"] = (df.get("diabetes_told") == 1).astype(int)
-    df["smoking"] = (df.get("smoke_now") == 1).astype(int)
-    df["ever_smoked"] = (df.get("smoked_100") == 1).astype(int)
+    # Derive binary flags (treat 8=DK, 9=Refused as missing/0)
+    diab = df.get("diabetes_told")
+    ever = df.get("smoked_100")
+    now = df.get("smoke_now")
+    df["diabetes_sr"] = (diab == 1).astype(int) if diab is not None else 0
+    df["diabetes"] = df["diabetes_sr"]
+    df["smoking"] = ((ever == 1) & (now == 1)).astype(int) if (ever is not None and now is not None) else 0
+    df["ever_smoked"] = (ever == 1).astype(int) if ever is not None else 0
 
     return df
 
@@ -214,18 +217,25 @@ def build_nhanes_cohort(
     cohort = exam_df.copy()
 
     # Merge adult questionnaire (smoking, diabetes)
+    adult_cols = [c for c in ["seqn", "diabetes_sr", "diabetes", "smoking", "ever_smoked"] if c in adult_df.columns]
     cohort = cohort.merge(
-        adult_df[["seqn", "diabetes", "smoking", "ever_smoked"]],
+        adult_df[adult_cols],
         on="seqn",
         how="left",
     )
 
-    # Merge lab (cholesterol)
+    # Merge lab (cholesterol, HbA1c)
+    lab_cols = [c for c in ["seqn", "total_cholesterol", "hdl", "hba1c"] if c in lab_df.columns]
     cohort = cohort.merge(
-        lab_df[["seqn", "total_cholesterol", "hdl"]],
+        lab_df[lab_cols],
         on="seqn",
         how="left",
     )
+
+    # Combine self-reported diabetes + HbA1c >= 6.5% (exclude non-fasting glucose)
+    diab_sr = cohort["diabetes_sr"] == 1 if "diabetes_sr" in cohort.columns else cohort.get("diabetes", 0) == 1
+    hba1c_flag = cohort["hba1c"] >= 6.5 if "hba1c" in cohort.columns else False
+    cohort["diabetes"] = (diab_sr | hba1c_flag).astype(int)
 
     # Merge mortality
     cohort = cohort.merge(

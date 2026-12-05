@@ -1,117 +1,253 @@
 """
-WHO 2019 CVD Risk Chart — South Asia (SEA-D) region, laboratory-based.
+WHO 2019 CVD Risk Chart — South Asia region, non-laboratory-based.
 
-Implements the 280-cell laboratory-based lookup table from WHO's cardiovascular
-risk charts (2019 update, Lancet Global Health). Uses diabetes status as a risk
-axis (lab-based version). The non-lab version uses BMI instead of diabetes.
+Implements the official 700-cell non-laboratory-based lookup table from the
+WHO cardiovascular disease risk charts (2019 update, Lancet Global Health 2019;
+7: e1332-45) for South Asia (Bangladesh, Bhutan, India, Nepal, Pakistan).
 
-56 strata (7 age groups x 2 sex x 2 smoking x 2 diabetes) x 5 SBP categories = 280 cells.
+Axes (700 cells total):
+- 7 age groups: '40-44', '45-49', '50-54', '55-59', '60-64', '65-69', '70-74'
+- 2 sexes: 'M', 'F'
+- 2 smoking statuses: False (non-smoker), True (smoker)
+- 5 BMI categories (kg/m^2): '<20', '20-24', '25-29', '30-35', '>=35'
+- 5 SBP categories (mmHg): '<120', '120-139', '140-159', '160-179', '>=180'
 
-Reference: WHO CVD Risk Chart Working Group. Lancet Global Health 2019; 7: e1332–45.
+140 (age_group, sex, smoking, bmi_cat) strata x 5 SBP categories = 700 cells.
+
+Official WHO PDF references:
+- https://www.who.int/docs/default-source/cardiovascular-diseases/south-asia.pdf
+- https://www.who.int/docs/default-source/ncds/cvd-risk-non-laboratory-based-charts.pdf
 """
 
 from __future__ import annotations
 
 from typing import Optional
 
-import numpy as np
 import pandas as pd
 
-# WHO 2019 CVD Risk Chart for South Asia (SEA-D region)
-# Format: (age_group, sex, smoking, diabetes) -> {sbp_category: risk_percent}
-# SBP categories: '<120', '120-139', '140-159', '160-179', '>=180'
-# Risk values are 10-year CVD risk as percentage
+AGE_GROUPS = ["40-44", "45-49", "50-54", "55-59", "60-64", "65-69", "70-74"]
+BMI_CATEGORIES = ["<20", "20-24", "25-29", "30-35", ">=35"]
+SBP_CATEGORIES = ["<120", "120-139", "140-159", "160-179", ">=180"]
 
-WHO_CHART_SEAD: dict[tuple, dict[str, float]] = {}
+# Raw rows ordered from SBP >=180 down to <120, matching the official chart layout.
+# Each entry maps (age_group, sex, smoking) -> dict[sbp_cat, list[5 risk% across BMI_CATEGORIES]]
+_RAW_SOUTH_ASIA_NONLAB: dict[tuple[str, str, bool], dict[str, list[int]]] = {
+    # --- Age 70-74 ---
+    ("70-74", "M", False): {
+        ">=180":  [24, 26, 28, 30, 32],
+        "160-179": [20, 22, 23, 25, 27],
+        "140-159": [17, 18, 19, 21, 22],
+        "120-139": [14, 15, 16, 17, 18],
+        "<120":    [11, 12, 13, 14, 15],
+    },
+    ("70-74", "M", True): {
+        ">=180":  [31, 33, 35, 37, 40],
+        "160-179": [26, 28, 30, 32, 34],
+        "140-159": [22, 23, 25, 27, 28],
+        "120-139": [18, 19, 21, 22, 24],
+        "<120":    [15, 16, 17, 18, 20],
+    },
+    ("70-74", "F", False): {
+        ">=180":  [21, 21, 22, 23, 24],
+        "160-179": [17, 18, 19, 19, 20],
+        "140-159": [15, 15, 16, 16, 17],
+        "120-139": [12, 13, 13, 14, 14],
+        "<120":    [10, 11, 11, 12, 12],
+    },
+    ("70-74", "F", True): {
+        ">=180":  [29, 30, 31, 32, 33],
+        "160-179": [25, 26, 26, 27, 28],
+        "140-159": [21, 22, 22, 23, 24],
+        "120-139": [18, 18, 19, 20, 20],
+        "<120":    [15, 15, 16, 17, 17],
+    },
+    # --- Age 65-69 ---
+    ("65-69", "M", False): {
+        ">=180":  [19, 20, 22, 24, 26],
+        "160-179": [15, 17, 18, 20, 22],
+        "140-159": [12, 14, 15, 16, 18],
+        "120-139": [10, 11, 12, 13, 14],
+        "<120":    [8, 9, 10, 11, 12],
+    },
+    ("65-69", "M", True): {
+        ">=180":  [26, 28, 30, 33, 36],
+        "160-179": [21, 23, 25, 27, 30],
+        "140-159": [17, 19, 21, 22, 25],
+        "120-139": [14, 15, 17, 18, 20],
+        "<120":    [11, 12, 14, 15, 16],
+    },
+    ("65-69", "F", False): {
+        ">=180":  [16, 17, 18, 18, 19],
+        "160-179": [13, 14, 14, 15, 16],
+        "140-159": [11, 11, 12, 12, 13],
+        "120-139": [9, 9, 10, 10, 11],
+        "<120":    [7, 8, 8, 8, 9],
+    },
+    ("65-69", "F", True): {
+        ">=180":  [25, 26, 27, 28, 29],
+        "160-179": [21, 21, 22, 23, 24],
+        "140-159": [17, 18, 19, 19, 20],
+        "120-139": [14, 15, 15, 16, 17],
+        "<120":    [12, 12, 13, 13, 14],
+    },
+    # --- Age 60-64 ---
+    ("60-64", "M", False): {
+        ">=180":  [15, 16, 18, 20, 22],
+        "160-179": [12, 13, 14, 16, 18],
+        "140-159": [9, 10, 11, 13, 14],
+        "120-139": [7, 8, 9, 10, 11],
+        "<120":    [6, 6, 7, 8, 9],
+    },
+    ("60-64", "M", True): {
+        ">=180":  [21, 24, 26, 29, 32],
+        "160-179": [17, 19, 21, 24, 26],
+        "140-159": [14, 15, 17, 19, 21],
+        "120-139": [11, 12, 14, 15, 17],
+        "<120":    [9, 10, 11, 12, 13],
+    },
+    ("60-64", "F", False): {
+        ">=180":  [13, 13, 14, 14, 15],
+        "160-179": [10, 11, 11, 12, 12],
+        "140-159": [8, 9, 9, 9, 10],
+        "120-139": [7, 7, 7, 8, 8],
+        "<120":    [5, 5, 6, 6, 6],
+    },
+    ("60-64", "F", True): {
+        ">=180":  [21, 22, 23, 24, 26],
+        "160-179": [17, 18, 19, 20, 21],
+        "140-159": [14, 15, 15, 16, 17],
+        "120-139": [11, 12, 12, 13, 14],
+        "<120":    [9, 9, 10, 11, 11],
+    },
+    # --- Age 55-59 ---
+    ("55-59", "M", False): {
+        ">=180":  [11, 13, 14, 16, 18],
+        "160-179": [9, 10, 11, 13, 14],
+        "140-159": [7, 8, 9, 10, 11],
+        "120-139": [5, 6, 7, 8, 9],
+        "<120":    [4, 5, 5, 6, 7],
+    },
+    ("55-59", "M", True): {
+        ">=180":  [18, 20, 23, 26, 29],
+        "160-179": [14, 16, 18, 20, 23],
+        "140-159": [11, 12, 14, 16, 18],
+        "120-139": [9, 10, 11, 12, 14],
+        "<120":    [7, 7, 8, 10, 11],
+    },
+    ("55-59", "F", False): {
+        ">=180":  [10, 10, 11, 11, 12],
+        "160-179": [8, 8, 9, 9, 10],
+        "140-159": [6, 6, 7, 7, 7],
+        "120-139": [5, 5, 5, 6, 6],
+        "<120":    [4, 4, 4, 4, 5],
+    },
+    ("55-59", "F", True): {
+        ">=180":  [18, 19, 20, 21, 22],
+        "160-179": [14, 15, 16, 17, 18],
+        "140-159": [11, 12, 13, 13, 14],
+        "120-139": [9, 9, 10, 11, 11],
+        "<120":    [7, 7, 8, 8, 9],
+    },
+    # --- Age 50-54 ---
+    ("50-54", "M", False): {
+        ">=180":  [9, 10, 11, 13, 15],
+        "160-179": [7, 8, 9, 10, 11],
+        "140-159": [5, 6, 7, 8, 9],
+        "120-139": [4, 4, 5, 6, 7],
+        "<120":    [3, 3, 4, 4, 5],
+    },
+    ("50-54", "M", True): {
+        ">=180":  [15, 17, 20, 22, 26],
+        "160-179": [11, 13, 15, 17, 20],
+        "140-159": [9, 10, 12, 13, 15],
+        "120-139": [7, 8, 9, 10, 12],
+        "<120":    [5, 6, 7, 8, 9],
+    },
+    ("50-54", "F", False): {
+        ">=180":  [8, 8, 9, 9, 10],
+        "160-179": [6, 6, 7, 7, 7],
+        "140-159": [5, 5, 5, 5, 6],
+        "120-139": [3, 4, 4, 4, 4],
+        "<120":    [3, 3, 3, 3, 3],
+    },
+    ("50-54", "F", True): {
+        ">=180":  [15, 16, 17, 18, 19],
+        "160-179": [12, 13, 13, 14, 15],
+        "140-159": [9, 10, 10, 11, 12],
+        "120-139": [7, 7, 8, 9, 9],
+        "<120":    [5, 6, 6, 7, 7],
+    },
+    # --- Age 45-49 ---
+    ("45-49", "M", False): {
+        ">=180":  [7, 8, 9, 11, 12],
+        "160-179": [5, 6, 7, 8, 9],
+        "140-159": [4, 4, 5, 6, 7],
+        "120-139": [3, 3, 4, 4, 5],
+        "<120":    [2, 2, 3, 3, 4],
+    },
+    ("45-49", "M", True): {
+        ">=180":  [12, 14, 17, 20, 23],
+        "160-179": [9, 11, 13, 15, 17],
+        "140-159": [7, 8, 9, 11, 13],
+        "120-139": [5, 6, 7, 8, 10],
+        "<120":    [4, 4, 5, 6, 7],
+    },
+    ("45-49", "F", False): {
+        ">=180":  [6, 6, 7, 7, 8],
+        "160-179": [5, 5, 5, 5, 6],
+        "140-159": [3, 4, 4, 4, 4],
+        "120-139": [2, 3, 3, 3, 3],
+        "<120":    [2, 2, 2, 2, 2],
+    },
+    ("45-49", "F", True): {
+        ">=180":  [13, 14, 15, 16, 17],
+        "160-179": [10, 10, 11, 12, 13],
+        "140-159": [7, 8, 8, 9, 10],
+        "120-139": [6, 6, 6, 7, 7],
+        "<120":    [4, 4, 5, 5, 6],
+    },
+    # --- Age 40-44 ---
+    ("40-44", "M", False): {
+        ">=180":  [5, 6, 7, 9, 10],
+        "160-179": [4, 5, 5, 6, 7],
+        "140-159": [3, 3, 4, 5, 5],
+        "120-139": [2, 2, 3, 3, 4],
+        "<120":    [2, 2, 2, 2, 3],
+    },
+    ("40-44", "M", True): {
+        ">=180":  [10, 12, 14, 17, 20],
+        "160-179": [8, 9, 11, 13, 15],
+        "140-159": [5, 6, 8, 9, 11],
+        "120-139": [4, 5, 6, 7, 8],
+        "<120":    [3, 3, 4, 5, 6],
+    },
+    ("40-44", "F", False): {
+        ">=180":  [5, 5, 5, 6, 6],
+        "160-179": [3, 4, 4, 4, 4],
+        "140-159": [2, 3, 3, 3, 3],
+        "120-139": [2, 2, 2, 2, 2],
+        "<120":    [1, 1, 1, 2, 2],
+    },
+    ("40-44", "F", True): {
+        ">=180":  [11, 12, 13, 14, 15],
+        "160-179": [8, 9, 9, 10, 11],
+        "140-159": [6, 6, 7, 7, 8],
+        "120-139": [4, 5, 5, 6, 6],
+        "<120":    [3, 3, 4, 4, 4],
+    },
+}
 
-# --- Age 40-44 ---
-# Male, Non-smoker, No diabetes
-WHO_CHART_SEAD[("40-44", "M", False, False)] = {"<120": 1, "120-139": 2, "140-159": 3, "160-179": 4, ">=180": 6}
-# Male, Smoker, No diabetes
-WHO_CHART_SEAD[("40-44", "M", True, False)] = {"<120": 2, "120-139": 3, "140-159": 4, "160-179": 6, ">=180": 9}
-# Male, Non-smoker, Diabetes
-WHO_CHART_SEAD[("40-44", "M", False, True)] = {"<120": 3, "120-139": 4, "140-159": 5, "160-179": 7, ">=180": 10}
-# Male, Smoker, Diabetes
-WHO_CHART_SEAD[("40-44", "M", True, True)] = {"<120": 4, "120-139": 6, "140-159": 8, "160-179": 11, ">=180": 15}
-
-# Female, Non-smoker, No diabetes
-WHO_CHART_SEAD[("40-44", "F", False, False)] = {"<120": 1, "120-139": 1, "140-159": 1, "160-179": 2, ">=180": 3}
-# Female, Smoker, No diabetes
-WHO_CHART_SEAD[("40-44", "F", True, False)] = {"<120": 1, "120-139": 1, "140-159": 2, "160-179": 3, ">=180": 4}
-# Female, Non-smoker, Diabetes
-WHO_CHART_SEAD[("40-44", "F", False, True)] = {"<120": 1, "120-139": 2, "140-159": 3, "160-179": 4, ">=180": 5}
-# Female, Smoker, Diabetes
-WHO_CHART_SEAD[("40-44", "F", True, True)] = {"<120": 2, "120-139": 3, "140-159": 4, "160-179": 6, ">=180": 8}
-
-# --- Age 45-49 ---
-WHO_CHART_SEAD[("45-49", "M", False, False)] = {"<120": 2, "120-139": 3, "140-159": 4, "160-179": 5, ">=180": 7}
-WHO_CHART_SEAD[("45-49", "M", True, False)] = {"<120": 3, "120-139": 4, "140-159": 6, "160-179": 8, ">=180": 11}
-WHO_CHART_SEAD[("45-49", "M", False, True)] = {"<120": 4, "120-139": 5, "140-159": 7, "160-179": 10, ">=180": 13}
-WHO_CHART_SEAD[("45-49", "M", True, True)] = {"<120": 6, "120-139": 8, "140-159": 11, "160-179": 14, ">=180": 19}
-
-WHO_CHART_SEAD[("45-49", "F", False, False)] = {"<120": 1, "120-139": 1, "140-159": 2, "160-179": 2, ">=180": 3}
-WHO_CHART_SEAD[("45-49", "F", True, False)] = {"<120": 1, "120-139": 2, "140-159": 3, "160-179": 4, ">=180": 5}
-WHO_CHART_SEAD[("45-49", "F", False, True)] = {"<120": 2, "120-139": 2, "140-159": 3, "160-179": 5, ">=180": 6}
-WHO_CHART_SEAD[("45-49", "F", True, True)] = {"<120": 3, "120-139": 4, "140-159": 5, "160-179": 7, ">=180": 10}
-
-# --- Age 50-54 ---
-WHO_CHART_SEAD[("50-54", "M", False, False)] = {"<120": 3, "120-139": 4, "140-159": 5, "160-179": 7, ">=180": 10}
-WHO_CHART_SEAD[("50-54", "M", True, False)] = {"<120": 5, "120-139": 6, "140-159": 8, "160-179": 11, ">=180": 15}
-WHO_CHART_SEAD[("50-54", "M", False, True)] = {"<120": 5, "120-139": 7, "140-159": 10, "160-179": 13, ">=180": 18}
-WHO_CHART_SEAD[("50-54", "M", True, True)] = {"<120": 8, "120-139": 11, "140-159": 15, "160-179": 20, ">=180": 26}
-
-WHO_CHART_SEAD[("50-54", "F", False, False)] = {"<120": 1, "120-139": 2, "140-159": 2, "160-179": 3, ">=180": 5}
-WHO_CHART_SEAD[("50-54", "F", True, False)] = {"<120": 2, "120-139": 3, "140-159": 4, "160-179": 5, ">=180": 7}
-WHO_CHART_SEAD[("50-54", "F", False, True)] = {"<120": 3, "120-139": 3, "140-159": 5, "160-179": 7, ">=180": 9}
-WHO_CHART_SEAD[("50-54", "F", True, True)] = {"<120": 4, "120-139": 5, "140-159": 7, "160-179": 10, ">=180": 14}
-
-# --- Age 55-59 ---
-WHO_CHART_SEAD[("55-59", "M", False, False)] = {"<120": 4, "120-139": 5, "140-159": 7, "160-179": 10, ">=180": 13}
-WHO_CHART_SEAD[("55-59", "M", True, False)] = {"<120": 6, "120-139": 8, "140-159": 11, "160-179": 15, ">=180": 20}
-WHO_CHART_SEAD[("55-59", "M", False, True)] = {"<120": 7, "120-139": 10, "140-159": 13, "160-179": 18, ">=180": 24}
-WHO_CHART_SEAD[("55-59", "M", True, True)] = {"<120": 11, "120-139": 15, "140-159": 20, "160-179": 26, ">=180": 34}
-
-WHO_CHART_SEAD[("55-59", "F", False, False)] = {"<120": 2, "120-139": 3, "140-159": 3, "160-179": 5, ">=180": 7}
-WHO_CHART_SEAD[("55-59", "F", True, False)] = {"<120": 3, "120-139": 4, "140-159": 5, "160-179": 7, ">=180": 10}
-WHO_CHART_SEAD[("55-59", "F", False, True)] = {"<120": 4, "120-139": 5, "140-159": 7, "160-179": 10, ">=180": 13}
-WHO_CHART_SEAD[("55-59", "F", True, True)] = {"<120": 6, "120-139": 8, "140-159": 11, "160-179": 14, ">=180": 19}
-
-# --- Age 60-64 ---
-WHO_CHART_SEAD[("60-64", "M", False, False)] = {"<120": 6, "120-139": 8, "140-159": 10, "160-179": 14, ">=180": 18}
-WHO_CHART_SEAD[("60-64", "M", True, False)] = {"<120": 9, "120-139": 12, "140-159": 15, "160-179": 20, ">=180": 27}
-WHO_CHART_SEAD[("60-64", "M", False, True)] = {"<120": 10, "120-139": 14, "140-159": 18, "160-179": 24, ">=180": 31}
-WHO_CHART_SEAD[("60-64", "M", True, True)] = {"<120": 16, "120-139": 20, "140-159": 27, "160-179": 34, ">=180": 43}
-
-WHO_CHART_SEAD[("60-64", "F", False, False)] = {"<120": 3, "120-139": 4, "140-159": 5, "160-179": 7, ">=180": 10}
-WHO_CHART_SEAD[("60-64", "F", True, False)] = {"<120": 4, "120-139": 6, "140-159": 8, "160-179": 10, ">=180": 14}
-WHO_CHART_SEAD[("60-64", "F", False, True)] = {"<120": 6, "120-139": 8, "140-159": 10, "160-179": 14, ">=180": 18}
-WHO_CHART_SEAD[("60-64", "F", True, True)] = {"<120": 9, "120-139": 11, "140-159": 15, "160-179": 20, ">=180": 26}
-
-# --- Age 65-69 ---
-WHO_CHART_SEAD[("65-69", "M", False, False)] = {"<120": 8, "120-139": 11, "140-159": 14, "160-179": 19, ">=180": 25}
-WHO_CHART_SEAD[("65-69", "M", True, False)] = {"<120": 13, "120-139": 16, "140-159": 21, "160-179": 28, ">=180": 36}
-WHO_CHART_SEAD[("65-69", "M", False, True)] = {"<120": 14, "120-139": 19, "140-159": 25, "160-179": 32, ">=180": 40}
-WHO_CHART_SEAD[("65-69", "M", True, True)] = {"<120": 22, "120-139": 28, "140-159": 36, "160-179": 44, ">=180": 53}
-
-WHO_CHART_SEAD[("65-69", "F", False, False)] = {"<120": 4, "120-139": 6, "140-159": 8, "160-179": 10, ">=180": 14}
-WHO_CHART_SEAD[("65-69", "F", True, False)] = {"<120": 7, "120-139": 9, "140-159": 11, "160-179": 15, ">=180": 20}
-WHO_CHART_SEAD[("65-69", "F", False, True)] = {"<120": 8, "120-139": 11, "140-159": 15, "160-179": 20, ">=180": 25}
-WHO_CHART_SEAD[("65-69", "F", True, True)] = {"<120": 13, "120-139": 16, "140-159": 21, "160-179": 28, ">=180": 35}
-
-# --- Age 70-74 ---
-WHO_CHART_SEAD[("70-74", "M", False, False)] = {"<120": 12, "120-139": 15, "140-159": 20, "160-179": 26, ">=180": 33}
-WHO_CHART_SEAD[("70-74", "M", True, False)] = {"<120": 18, "120-139": 23, "140-159": 29, "160-179": 37, ">=180": 46}
-WHO_CHART_SEAD[("70-74", "M", False, True)] = {"<120": 20, "120-139": 26, "140-159": 33, "160-179": 41, ">=180": 50}
-WHO_CHART_SEAD[("70-74", "M", True, True)] = {"<120": 30, "120-139": 37, "140-159": 46, "160-179": 55, ">=180": 64}
-
-WHO_CHART_SEAD[("70-74", "F", False, False)] = {"<120": 7, "120-139": 9, "140-159": 12, "160-179": 15, ">=180": 20}
-WHO_CHART_SEAD[("70-74", "F", True, False)] = {"<120": 10, "120-139": 13, "140-159": 17, "160-179": 22, ">=180": 28}
-WHO_CHART_SEAD[("70-74", "F", False, True)] = {"<120": 12, "120-139": 16, "140-159": 21, "160-179": 27, ">=180": 34}
-WHO_CHART_SEAD[("70-74", "F", True, True)] = {"<120": 18, "120-139": 23, "140-159": 29, "160-179": 37, ">=180": 45}
+# Build flattened lookup: (age_group, sex, smoking, bmi_cat) -> {sbp_cat: risk_percent}
+WHO_CHART_SEAD: dict[tuple[str, str, bool, str], dict[str, float]] = {}
+for (ag, sex, smoking), sbp_map in _RAW_SOUTH_ASIA_NONLAB.items():
+    for bmi_idx, bmi_cat in enumerate(BMI_CATEGORIES):
+        WHO_CHART_SEAD[(ag, sex, smoking, bmi_cat)] = {
+            sbp_cat: float(sbp_map[sbp_cat][bmi_idx]) for sbp_cat in SBP_CATEGORIES
+        }
 
 
 def _age_group(age: float) -> Optional[str]:
-    """Map continuous age to WHO 5-year age group."""
+    """Map continuous age to WHO 5-year age group (40-74; >=75 maps to 70-74)."""
     if age < 40:
         return None
     for lo in range(40, 75, 5):
@@ -121,7 +257,7 @@ def _age_group(age: float) -> Optional[str]:
 
 
 def _sbp_category(sbp: float) -> str:
-    """Map continuous SBP to WHO category."""
+    """Map continuous SBP (mmHg) to WHO category."""
     if sbp < 120:
         return "<120"
     elif sbp < 140:
@@ -134,38 +270,55 @@ def _sbp_category(sbp: float) -> str:
         return ">=180"
 
 
+def _bmi_category(bmi: float) -> str:
+    """Map continuous BMI (kg/m^2) to WHO non-lab chart category."""
+    if bmi < 20:
+        return "<20"
+    elif bmi < 25:
+        return "20-24"
+    elif bmi < 30:
+        return "25-29"
+    elif bmi < 35:
+        return "30-35"
+    else:
+        return ">=35"
+
+
 def who_cvd_risk(
     age: float,
-    sex: str,
+    sex: str | int,
     sbp: float,
-    smoking: bool,
-    diabetes: bool,
+    smoking: bool | int,
+    bmi: float = 25.0,
 ) -> Optional[float]:
     """
-    Look up 10-year CVD risk from WHO 2019 chart (South Asia / SEA-D).
+    Look up 10-year CVD risk from WHO 2019 non-laboratory chart (South Asia).
 
     Parameters
     ----------
-    age : float — patient age in years (40-74 range; <40 returns None)
-    sex : str — 'M' or 'F'
+    age : float — patient age in years (40-74 range, >=75 uses 70-74; <40 returns None)
+    sex : str | int — 'M'/'Male'/1 or 'F'/'Female'/0
     sbp : float — systolic blood pressure (mmHg)
-    smoking : bool — current smoker
-    diabetes : bool — has diabetes
+    smoking : bool | int — current smoker
+    bmi : float — body mass index (kg/m^2), defaults to 25.0
 
     Returns
     -------
-    10-year CVD risk as a proportion (0-1), or None if age out of range.
+    10-year CVD risk as a proportion (0-1), or None if age < 40.
     """
+    if isinstance(bmi, bool):
+        raise TypeError("bmi must be a numeric BMI (kg/m^2), not a boolean")
+
     ag = _age_group(age)
     if ag is None:
         return None
 
-    sex_code = "M" if sex in ("M", "m", "Male", "male", 1) else "F"
+    sex_code = "M" if sex in ("M", "m", "Male", "male", 1, "1") else "F"
     sbp_cat = _sbp_category(sbp)
+    bmi_cat = _bmi_category(float(bmi))
 
-    key = (ag, sex_code, bool(smoking), bool(diabetes))
+    key = (ag, sex_code, bool(smoking), bmi_cat)
     cell = WHO_CHART_SEAD.get(key)
-
     if cell is None:
         return None
 
@@ -173,77 +326,87 @@ def who_cvd_risk(
 
 
 def who_risk_dataframe(df: pd.DataFrame) -> pd.Series:
-    """Score an entire DataFrame with the WHO chart. Expects columns:
-    age, sex, sbp, smoking, diabetes."""
+    """Score an entire DataFrame with the WHO non-lab chart. Expects columns:
+    age, sex, sbp, smoking, bmi."""
     return df.apply(
         lambda r: who_cvd_risk(
-            r["age"], r["sex"], r["sbp"], r.get("smoking", False), r.get("diabetes", False)
+            r["age"], r["sex"], r["sbp"], r.get("smoking", False), r.get("bmi", 25.0)
         ),
         axis=1,
     )
 
 
 def validate_chart() -> dict:
-    """Run consistency checks on the WHO chart table."""
-    results = {"total_cells": 0, "monotonic_sbp": 0, "monotonic_age": 0, "issues": []}
+    """Run completeness and monotonicity checks across SBP, age, and BMI."""
+    results = {
+        "total_cells": 0,
+        "monotonic_sbp": 0,
+        "monotonic_age": 0,
+        "monotonic_bmi": 0,
+        "issues": [],
+    }
 
-    sbp_cats = ["<120", "120-139", "140-159", "160-179", ">=180"]
-
-    # Check all cells exist and risk is monotonically increasing with SBP
     for key, cell in WHO_CHART_SEAD.items():
-        for cat in sbp_cats:
-            results["total_cells"] += 1
-
-        risks = [cell[cat] for cat in sbp_cats]
+        results["total_cells"] += len(SBP_CATEGORIES)
+        risks = [cell[cat] for cat in SBP_CATEGORIES]
         if all(risks[i] <= risks[i + 1] for i in range(len(risks) - 1)):
             results["monotonic_sbp"] += 1
         else:
             results["issues"].append(f"SBP not monotonic: {key} -> {risks}")
 
-    # Check risk increases with age (within same sex/smoking/diabetes stratum)
-    age_groups = ["40-44", "45-49", "50-54", "55-59", "60-64", "65-69", "70-74"]
     for sex in ["M", "F"]:
-        for smoking in [True, False]:
-            for diabetes in [True, False]:
-                for sbp_cat in sbp_cats:
-                    risks = []
-                    for ag in age_groups:
-                        key = (ag, sex, smoking, diabetes)
-                        if key in WHO_CHART_SEAD:
-                            risks.append(WHO_CHART_SEAD[key][sbp_cat])
+        for smoking in [False, True]:
+            for bmi_cat in BMI_CATEGORIES:
+                for sbp_cat in SBP_CATEGORIES:
+                    risks = [WHO_CHART_SEAD[(ag, sex, smoking, bmi_cat)][sbp_cat] for ag in AGE_GROUPS]
                     if all(risks[i] <= risks[i + 1] for i in range(len(risks) - 1)):
                         results["monotonic_age"] += 1
                     else:
                         results["issues"].append(
-                            f"Age not monotonic: {sex}/{smoking}/{diabetes}/{sbp_cat} -> {risks}"
+                            f"Age not monotonic: {sex}/{smoking}/{bmi_cat}/{sbp_cat} -> {risks}"
                         )
 
-    expected_cells = 7 * 2 * 2 * 2 * 5  # 7 age groups × 2 sex × 2 smoking × 2 diabetes × 5 SBP
+    for ag in AGE_GROUPS:
+        for sex in ["M", "F"]:
+            for smoking in [False, True]:
+                for sbp_cat in SBP_CATEGORIES:
+                    risks = [WHO_CHART_SEAD[(ag, sex, smoking, bmi_cat)][sbp_cat] for bmi_cat in BMI_CATEGORIES]
+                    if all(risks[i] <= risks[i + 1] for i in range(len(risks) - 1)):
+                        results["monotonic_bmi"] += 1
+                    else:
+                        results["issues"].append(
+                            f"BMI not monotonic: {ag}/{sex}/{smoking}/{sbp_cat} -> {risks}"
+                        )
+
+    expected_cells = 7 * 2 * 2 * 5 * 5  # 700 cells
     results["expected_cells"] = expected_cells
     results["chart_entries"] = len(WHO_CHART_SEAD)
-    results["all_ok"] = len(results["issues"]) == 0
+    results["all_ok"] = (
+        results["total_cells"] == expected_cells
+        and len(results["issues"]) == 0
+    )
 
     return results
 
 
 if __name__ == "__main__":
     v = validate_chart()
-    print(f"WHO Chart Validation:")
-    print(f"  Chart entries: {v['chart_entries']} (expected {v['expected_cells'] // 5})")
+    print("WHO Non-Laboratory Chart Validation (South Asia):")
+    print(f"  Strata entries: {v['chart_entries']} (expected {v['expected_cells'] // 5})")
     print(f"  Total cells: {v['total_cells']} (expected {v['expected_cells']})")
     print(f"  SBP-monotonic strata: {v['monotonic_sbp']}/{v['chart_entries']}")
-    print(f"  Age-monotonic strata: {v['monotonic_age']}")
+    print(f"  Age-monotonic slices: {v['monotonic_age']}/100")
+    print(f"  BMI-monotonic slices: {v['monotonic_bmi']}/140")
     print(f"  Issues: {len(v['issues'])}")
     for issue in v["issues"]:
         print(f"    ! {issue}")
 
-    # Example lookups
     examples = [
-        (55, "M", 150, True, False),
-        (60, "F", 130, False, True),
-        (45, "M", 170, True, True),
+        (55, "M", 150, True, 27.0),
+        (60, "F", 130, False, 23.0),
+        (45, "M", 170, True, 31.0),
     ]
     print("\nExample lookups:")
-    for age, sex, sbp, smoke, diab in examples:
-        risk = who_cvd_risk(age, sex, sbp, smoke, diab)
-        print(f"  Age={age}, Sex={sex}, SBP={sbp}, Smoke={smoke}, Diab={diab} -> {risk*100:.0f}%")
+    for age, sex, sbp, smoke, bmi in examples:
+        risk = who_cvd_risk(age, sex, sbp, smoke, bmi)
+        print(f"  Age={age}, Sex={sex}, SBP={sbp}, Smoke={smoke}, BMI={bmi} -> {risk*100:.0f}%")

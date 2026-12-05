@@ -22,10 +22,10 @@ CANDIDATE_PGS = {
         "source": "Khera et al. 2018",
     },
     "PGS002809": {
-        "n_variants": 181,
+        "n_variants": 205,
         "ancestry": "EUR",
         "method": "P+T",
-        "source": "Simplified CAD PRS",
+        "source": "Ahmed et al. 2022 (GRS_CAD)",
     },
     "PGS000018": {
         "n_variants": 46,

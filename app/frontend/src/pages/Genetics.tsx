@@ -1,92 +1,155 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 
+function fmt(val: unknown, digits = 3): string {
+  const num = Number(val);
+  return Number.isFinite(num) ? num.toFixed(digits) : '—';
+}
+
 export default function Genetics() {
   const [data, setData] = useState<Record<string, any> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.genetics().then(setData).catch(() => setData(null)).finally(() => setLoading(false));
+    api.genetics()
+      .then(setData)
+      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load genetics results'))
+      .finally(() => setLoading(false));
   }, []);
+
+  const hasContent = Boolean(data && data.status !== 'not_yet_computed' && data.cohens_d !== undefined);
+  const popCounts = (data?.population_counts ?? {}) as Record<string, number>;
+  const quintiles = (data?.quintile_distribution ?? {}) as Record<string, Record<string, number>>;
 
   return (
     <div>
       <h1>Genetic Analysis</h1>
       <p style={{ color: 'var(--muted)', marginBottom: 24 }}>
-        Polygenic Risk Score (PRS) ancestry bias audit comparing South Asian (SAS)
-        and European (EUR) populations from 1000 Genomes Phase 3.
+        Polygenic Risk Score (PRS) ancestry audit comparing South Asian (SAS) and European (EUR)
+        distributions alongside EAS, AFR, and AMR superpopulations in 1000 Genomes Phase 3.
       </p>
 
       {loading && <p>Loading genetics data...</p>}
 
-      {!loading && data?.status === 'not_yet_computed' && (
+      {!loading && error && (
         <div className="card">
-          <h3>Genomics Pipeline Not Yet Run</h3>
-          <p>This requires 1000 Genomes VCFs + PLINK2. Run the genomics pipeline first.</p>
+          <h3>Could Not Load Genetics Data</h3>
+          <p style={{ color: 'var(--danger)' }}>{error}</p>
         </div>
       )}
 
-      {!loading && data?.distribution && (
+      {!loading && !error && (!data || data.status === 'not_yet_computed') && (
+        <div className="card">
+          <h3>Genomics Pipeline Not Yet Run</h3>
+          <p>Run <code>python run_genomics.py</code> with 1000 Genomes VCFs + PLINK2 first.</p>
+        </div>
+      )}
+
+      {!loading && !error && hasContent && (
         <>
           <div className="grid grid-2" style={{ marginBottom: 24 }}>
             <div className="card">
-              <h3>Distribution Comparison</h3>
+              <h3>Scoring &amp; Cohort Details</h3>
               <table>
                 <tbody>
-                  <tr><td>SAS samples</td><td>{data.n_sas}</td></tr>
-                  <tr><td>EUR samples</td><td>{data.n_eur}</td></tr>
-                  <tr><td>SAS mean (Z)</td><td>{parseFloat(data.distribution.sas_mean_z).toFixed(3)}</td></tr>
-                  <tr><td>EUR mean (Z)</td><td>{parseFloat(data.distribution.eur_mean_z).toFixed(3)}</td></tr>
+                  <tr><td>PGS Catalog ID</td><td style={{ fontWeight: 600 }}>{data!.pgs_id}</td></tr>
                   <tr>
-                    <td>Cohen's d (shift)</td>
-                    <td style={{ fontWeight: 600 }}>{parseFloat(data.distribution.shift_cohens_d).toFixed(3)}</td>
+                    <td>Variants Matched</td>
+                    <td style={{ fontWeight: 600 }}>
+                      {data!.n_variants_matched ?? '—'} / {data!.n_variants_total ?? '—'}
+                    </td>
                   </tr>
+                  <tr><td>Chromosomes Scored</td><td>{data!.n_chromosomes_scored ?? 22}</td></tr>
+                  <tr><td>Total 1000G Samples</td><td>{Number(data!.total_samples).toLocaleString()}</td></tr>
+                  <tr><td style={{ verticalAlign: 'top' }}>Scoring File</td><td style={{ fontSize: 13 }}>{data!.scoring_file}</td></tr>
+                  <tr><td style={{ verticalAlign: 'top' }}>Variant Matching</td><td style={{ fontSize: 13 }}>{data!.matching}</td></tr>
                 </tbody>
               </table>
             </div>
 
             <div className="card">
-              <h3>Bias Assessment</h3>
-              <div style={{ fontSize: 48, fontWeight: 700, margin: '8px 0', color: 'var(--warning)' }}>
-                {data.bias_severity}
+              <h3>Ancestry Bias Assessment</h3>
+              <div style={{ fontSize: 40, fontWeight: 700, margin: '8px 0', color: 'var(--success)' }}>
+                {data!.bias_severity || 'COMPUTED'}
               </div>
-              <p style={{ fontSize: 14 }}>{data.recommendation}</p>
+              <p style={{ fontSize: 14, marginBottom: 16 }}>{data!.recommendation}</p>
 
-              <div style={{ marginTop: 16 }}>
-                <h4 style={{ fontSize: 13, color: 'var(--muted)' }}>SAS Above EUR Percentiles</h4>
-                <table>
-                  <tbody>
-                    {data.percentile_comparison && Object.entries(data.percentile_comparison).map(([k, v]: [string, any]) => (
-                      <tr key={k}>
-                        <td>{k.replace('sas_above_eur_', 'EUR ')}</td>
-                        <td>{parseFloat(v).toFixed(1)}%</td>
-                        <td style={{ fontSize: 12, color: 'var(--muted)' }}>(expected 20% if unbiased)</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <table>
+                <tbody>
+                  <tr><td>SAS mean (EUR-referenced Z)</td><td>{fmt(data!.sas_mean_z, 4)} (SD {fmt(data!.sas_std_z, 4)})</td></tr>
+                  <tr><td>EUR mean (reference Z)</td><td>{fmt(data!.eur_mean_z, 4)} (SD {fmt(data!.eur_std_z, 4)})</td></tr>
+                  <tr><td>SAS in EUR top 20% (&ge; 80th pct)</td><td style={{ fontWeight: 600 }}>{fmt(data!.sas_above_eur_80th_pct, 1)}% (expected 20.0%)</td></tr>
+                </tbody>
+              </table>
             </div>
           </div>
 
-          <div className="card">
-            <h3>Statistical Tests</h3>
+          <div className="card" style={{ marginBottom: 24 }}>
+            <h3>SAS vs EUR Statistical Tests</h3>
             <table>
-              <thead><tr><th>Test</th><th>Statistic</th><th>p-value</th></tr></thead>
+              <thead>
+                <tr><th>Metric / Test</th><th>Value / Statistic</th><th>p-value / Note</th></tr>
+              </thead>
               <tbody>
                 <tr>
-                  <td>Welch's t-test</td>
-                  <td>{parseFloat(data.tests.welch_t).toFixed(3)}</td>
-                  <td>{parseFloat(data.tests.welch_p).toExponential(2)}</td>
+                  <td>Sample Sizes</td>
+                  <td>SAS n = {data!.sas_n} vs EUR n = {data!.eur_n}</td>
+                  <td>1000 Genomes Phase 3</td>
                 </tr>
                 <tr>
-                  <td>KS test</td>
-                  <td>{parseFloat(data.tests.ks_d).toFixed(3)}</td>
-                  <td>{parseFloat(data.tests.ks_p).toExponential(2)}</td>
+                  <td>Effect Size (Cohen&apos;s d)</td>
+                  <td style={{ fontWeight: 600 }}>{fmt(data!.cohens_d, 4)}</td>
+                  <td>Negligible SAS–EUR mean shift for multi-ancestry PGS002809</td>
+                </tr>
+                <tr>
+                  <td>Welch&apos;s t-test</td>
+                  <td>{fmt(data!.welch_t, 4)}</td>
+                  <td>p = {fmt(data!.welch_p, 4)}</td>
+                </tr>
+                <tr>
+                  <td>Kolmogorov–Smirnov (KS) test</td>
+                  <td>{fmt(data!.ks_stat, 4)}</td>
+                  <td>p = {fmt(data!.ks_p, 4)}</td>
                 </tr>
               </tbody>
             </table>
           </div>
+
+          {Object.keys(quintiles).length > 0 && (
+            <div className="card">
+              <h3>EUR-Calibrated Risk Quintile Distribution Across Superpopulations</h3>
+              <p style={{ color: 'var(--muted)', fontSize: 14, marginBottom: 12 }}>
+                Percentage of individuals in each 1000 Genomes superpopulation falling into EUR-defined quintiles (Q1 lowest – Q5 highest).
+              </p>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Population</th>
+                    <th>Samples (n)</th>
+                    <th>Q1 (%)</th>
+                    <th>Q2 (%)</th>
+                    <th>Q3 (%)</th>
+                    <th>Q4 (%)</th>
+                    <th>Q5 (%)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(quintiles).map(([pop, q]) => (
+                    <tr key={pop}>
+                      <td style={{ fontWeight: 600 }}>{pop}</td>
+                      <td>{popCounts[pop] ?? data![`${pop.toLowerCase()}_n`] ?? '—'}</td>
+                      <td>{fmt(q.Q1, 1)}</td>
+                      <td>{fmt(q.Q2, 1)}</td>
+                      <td>{fmt(q.Q3, 1)}</td>
+                      <td>{fmt(q.Q4, 1)}</td>
+                      <td>{fmt(q.Q5, 1)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </>
       )}
     </div>

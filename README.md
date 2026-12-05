@@ -1,42 +1,49 @@
 # CAD PulseDigitalTwin
 
-**Heart Disease Risk Prediction for South Asian Populations**
-*A Longitudinal Cox Transfer-Learning Approach with Genomic Risk Stratification*
+**Cardiovascular Disease Risk Prediction & Genomic Stratification**
+*A Longitudinal Cox Modeling Approach (NHANES III) with Real LASI Wave 1 Prevalent Check, Official WHO 2019 Non-Laboratory South Asia Chart, and 1000 Genomes PRS Audit*
 
-> B.Tech Capstone Project PW26_SVM_06 — PES University, Department of Computer Science
+> B.Tech Capstone Project PW26_SVM_06 — PES University, Department of Computer Science & Engineering
 
 ---
 
 ## The Problem We Solved
 
-Cross-sectional health surveys like **LASI (India)** suffer from a critical statistical flaw called **reverse causation**: patients already diagnosed with heart disease take antihypertensive medication, which *lowers* their blood pressure. A model trained on this data learns the **opposite** of biological reality — "low BP → heart disease."
+Single-visit cross-sectional surveys often suffer from **reverse causation / treatment confounding**: patients already diagnosed with heart disease receive blood-pressure-lowering therapy, which lowers their measured BP at examination. A cross-sectional model can therefore assign lower risk to treated patients or distort biomarker effects.
 
 <p align="center">
   <img src="docs/figures/reverse_causation.png" alt="Reverse Causation Diagram" width="850"/>
 </p>
 
-**Our fix:** Train on **NHANES III** — a US CDC longitudinal study (1988–1994) with mortality follow-up through 2019. Blood pressure is measured **before** outcomes occur, ensuring the correct causal direction: **high BP → higher risk (HR = 1.011, p < 0.001).**
+**Our fix:** Train a time-to-event Cox Proportional Hazards model on **NHANES III** — a US CDC longitudinal survey (1988–1994) with mortality follow-up through December 2019 (median follow-up 20.0 years). Baseline measurements precede cardiovascular mortality, giving biologically consistent causal directions (**SBP HR = 1.011, 95% CI 1.009–1.013, p < 0.001**; **Diabetes HR = 1.700, p < 0.001**).
 
 ---
 
-## What Changed Since Review 3
+## Summary of Key Metrics
 
-| Aspect | Review 3 version | Current version |
-|--------|------------------|-----------------|
-| **Data** | LASI Wave 1 (66,859 Indian adults, one visit) | NHANES III (9,673 adults, follow-up to 2019) |
-| **Outcome** | Heart disease already reported | Death from heart disease or stroke within 10 years |
-| **Model** | Logistic regression | Cox proportional hazards |
-| **Blood pressure effect** | Higher BP lowered predicted risk (reverse causation) | Higher BP raises risk (HR 1.011 per mmHg) |
-| **Discrimination** | AUC 0.739 on held-out LASI adults | C-index 0.822, 10-year AUC 0.878 |
-| **Genetics** | Genetic scores on 992 genomes (South Asian vs European) | PGS002809 on 2,504 genomes, 5 ancestries |
-| **What-if** | WHO chart + trial hazard ratios | Two engines: WHO chart + trial hazard ratios, and the Cox model |
-| **Tests** | 73 automated tests | 107 automated tests |
+| Component | Details & Verified Results |
+|-----------|------------------------------|
+| **Primary Longitudinal Cohort** | Real NHANES III (1988–1994 + mortality through 2019), `N = 9,674` adults aged 40+ (`9,673` complete cases, `2,448` CVD deaths) |
+| **Diabetes Definition (Default)** | Self-reported doctor diagnosis (`HAD1 == 1`) **or** HbA1c >= 6.5% (`1,643` cases, 17.0%; non-fasting serum glucose >= 126 dropped from primary, retained in sensitivity analysis) |
+| **10-Year Evaluation Subset** | `n = 8,258` with complete 10-year window (`1,117` 10-year CVD deaths, 13.5%) |
+| **NHANES Cox C-index** | **0.8222** (`penalizer=0.01`, 7 features: age, sex, SBP, DBP, BMI, smoking, diabetes) |
+| **10-Year AUC-ROC** | **0.8786** (95% bootstrap CI: `0.8688–0.8889`) vs Logistic **0.8799** (`0.8700–0.8900`) |
+| **CVD-Free Sensitivity Cohort** | `N = 8,369` (`704` 10-yr events in `7,266` eval) — C-index **0.8283**, 10-yr AUC **0.8836**, SBP HR **1.0123** |
+| **Calibration (NHANES 10-yr)** | E/O ratio = **0.873**, Calibration slope = **1.293** |
+| **Decision Curve Analysis (DCA)** | Net clinical benefit across **1% – 49%** risk thresholds |
+| **Categorical NRI (Cox vs Logistic)** | Total **-0.0692** (Event NRI **-0.0466**, Non-event NRI **-0.0227**) |
+| **Fairness Audit (NHANES 10-yr)** | **0 disparity flags** across 8 subgroups (sex × age band × diabetes) |
+| **Real LASI Wave 1 Check (Single Visit)** | Real LASI Wave 1 (`66,859` adults; `65,894` complete cases, `2,229` prevalent HD cases) — single-visit cross-sectional check against **prevalent (existing) chronic heart disease** (NOT a 10-year prospective validation): NHANES Cox AUC **0.6655** full / **0.6606** held-out (`n = 19,743`, decile r = `0.8928`) |
+| **WHO 2019 Risk Chart** | Official **700-cell non-laboratory South Asia** chart (140 strata across age, sex, smoking, BMI × 5 SBP bands) |
+| **Genomics / PRS Audit** | **PGS002809** (`PGS002809_hmPOS_GRCh37.txt.gz`, col 5 = `effect_weight`), **203 / 205 variants matched** via PLINK2 position matching across **22 chromosomes** on **2,504** 1000 Genomes Phase 3 samples (5 superpopulations) |
+| **Dual What-If Engine** | Engine 1: WHO 2019 non-lab baseline + RCT meta-analysis HRs; Engine 2: direct NHANES Cox predictions |
+| **Quality Assurance** | **111 passed, 2 xfailed** (113 pytest cases across 9 modules), **97/97 PASS** dispatch audit, **38/38 PASS** reproducibility audit |
 
 ---
 
 ## Key Results
 
-### Hazard Ratios (Real NHANES III Data)
+### Hazard Ratios (Real NHANES III Data, N = 9,673)
 
 <p align="center">
   <img src="docs/figures/hazard_ratios.png" alt="Hazard Ratio Forest Plot" width="750"/>
@@ -44,32 +51,30 @@ Cross-sectional health surveys like **LASI (India)** suffer from a critical stat
 
 | Feature | Hazard Ratio | 95% CI | p-value | Interpretation |
 |---------|:-----------:|:------:|:-------:|----------------|
-| **Age** (per year) | 1.094 | 1.089 – 1.098 | < 0.001 | +9.4% risk per year |
-| **Sex** (male) | 1.326 | 1.223 – 1.437 | < 0.001 | 32.6% higher in males |
-| **SBP** (per mmHg) | 1.011 | 1.009 – 1.013 | < 0.001 | +1.1% per mmHg |
-| **DBP** (per mmHg) | 0.997 | 0.993 – 1.001 | 0.136 | Not significant |
-| **BMI** (per kg/m²) | 1.006 | 0.999 – 1.014 | 0.108 | Weak effect |
-| **Smoking** | 1.478 | 1.331 – 1.642 | < 0.001 | 47.8% higher in smokers |
-| **Diabetes** | 1.633 | 1.489 – 1.792 | < 0.001 | 63.3% higher in diabetics |
+| **Age** (per year) | 1.094 | 1.089 – 1.098 | < 0.001 | +9.4% hazard per year |
+| **Sex** (male) | 1.327 | 1.225 – 1.439 | < 0.001 | 32.7% higher hazard in males |
+| **SBP** (per mmHg) | 1.011 | 1.009 – 1.013 | < 0.001 | +1.1% hazard per mmHg |
+| **DBP** (per mmHg) | 0.997 | 0.993 – 1.001 | 0.159 | Not statistically significant (collinear with SBP) |
+| **BMI** (per kg/m²) | 1.007 | 0.999 – 1.015 | 0.093 | Weak independent effect after BP/diabetes |
+| **Smoking** | 1.477 | 1.330 – 1.640 | < 0.001 | 47.7% higher hazard in smokers |
+| **Diabetes** | 1.700 | 1.546 – 1.869 | < 0.001 | 70.0% higher hazard with SR + HbA1c >= 6.5% |
 
-> **SBP HR = 1.011 confirms the reverse causation fix** — higher blood pressure correctly predicts higher CVD risk.
+> **SBP HR = 1.011 confirms prospective biological direction** — elevated baseline systolic BP predicts future CVD mortality across 20-year median follow-up.
 
 ---
 
-### Model Discrimination (AUC-ROC)
+### Model Discrimination (10-Year Incident CVD Mortality)
 
 <p align="center">
   <img src="docs/figures/auc_comparison.png" alt="AUC Comparison" width="550"/>
 </p>
 
-| Metric | Cox Transfer (Ours) | Logistic (Cross-sectional) |
-|--------|:-------------------:|:--------------------------:|
-| **AUC-ROC** | 0.878 | 0.880 |
-| **95% CI** | 0.869 – 0.889 | 0.870 – 0.890 |
-| **Concordance** | 0.822 | — |
-| **Bootstrap** | 1,000 iterations | 1,000 iterations |
-
-> Both models achieve comparable discrimination, but only the Cox model has the **correct causal direction** and provides **time-to-event** predictions instead of a binary yes/no.
+| Metric | Cox Transfer (Primary) | 10-yr Logistic Baseline |
+|--------|:----------------------:|:-----------------------:|
+| **AUC-ROC** | **0.8786** | **0.8799** |
+| **95% Bootstrap CI** | 0.8688 – 0.8889 | 0.8700 – 0.8900 |
+| **Concordance (C-index)** | **0.8222** | — |
+| **Bootstrap Iterations** | 1,000 | 1,000 |
 
 ---
 
@@ -81,62 +86,95 @@ Cross-sectional health surveys like **LASI (India)** suffer from a critical stat
 
 | Metric | Value | Interpretation |
 |--------|:-----:|----------------|
-| **Calibration Slope** | 1.295 | Moderate over-estimation of extreme risks |
-| **NRI (Total)** | -0.072 | Small reclassification difference vs cross-sectional |
-| **NRI (Events)** | -0.048 | Cox assigns lower absolute risk (calibrated 10yr incidence vs prevalence) |
-| **NRI (Non-events)** | -0.024 | Comparable non-event classification |
-| **DCA Useful Range** | 1% – 49% | Net clinical benefit across treatment thresholds |
-| **Fairness Flags** | **0** | No significant disparity across subgroups |
-
-> **NRI Note:** With the corrected 10-year event definition (only deaths within 10yr follow-up), the NRI difference is small because both models achieve similar discrimination. The critical advantage of the Cox model is causal correctness (SBP direction) and calibrated time-to-event predictions.
+| **Calibration E/O Ratio (Cox)** | 0.873 | Expected vs Observed 10-year events (`n = 8,258`, `1,117` deaths) |
+| **Calibration Slope (Cox)** | 1.293 | Moderate spread across risk quantiles (intercept `0.627`) |
+| **NRI Categorical (Total / Event / Non-event)** | **-0.0692** / -0.0466 / -0.0227 | Cox yields slightly lower calibrated survival risks than logistic probability cutoffs |
+| **NRI Continuous (Total)** | -1.1418 | Continuous comparison against logistic baseline |
+| **DCA Useful Range** | **1% – 49%** | Positive net clinical benefit over treat-all / treat-none |
+| **Fairness Flags** | **0** | Zero disparity flags across 8 demographic/clinical subgroups |
 
 ---
 
-### Fairness Audit — Subgroup Performance
+### Fairness Audit — NHANES III Subgroup Performance
 
 <p align="center">
   <img src="docs/figures/fairness_subgroup_auc.png" alt="Fairness Subgroup AUC" width="750"/>
 </p>
 
-| Subgroup | N | Events | AUC |
-|----------|--:|-------:|:---:|
-| Female | 4,405 | 512 | 0.886 |
-| Male | 3,853 | 605 | 0.869 |
-| Age 40–49 | 2,482 | 36 | 0.801 |
-| Age 50–59 | 1,711 | 57 | 0.764 |
-| Age 60–69 | 1,949 | 201 | 0.710 |
-| Age 70+ | 2,116 | 823 | 0.744 |
-| Diabetic | 1,440 | 333 | 0.817 |
-| Non-diabetic | 6,818 | 784 | 0.887 |
+| Subgroup | N (10-yr Eval) | 10-yr Events | AUC-ROC | E/O Ratio |
+|----------|:--------------:|:------------:|:-------:|:---------:|
+| Female | 4,405 | 512 | 0.8860 | 0.929 |
+| Male | 3,853 | 605 | 0.8694 | 0.825 |
+| Age 40–49 | 2,482 | 36 | 0.8033 | 1.037 |
+| Age 50–59 | 1,711 | 57 | 0.7644 | 1.264 |
+| Age 60–69 | 1,949 | 201 | 0.7085 | 1.038 |
+| Age 70+ | 2,116 | 823 | 0.7456 | 0.798 |
+| Diabetic (SR or HbA1c >= 6.5%) | 1,308 | 308 | 0.8145 | 0.833 |
+| Non-diabetic | 6,950 | 809 | 0.8863 | 0.888 |
 
-> **Zero fairness flags.** The model performs above 0.63 AUC across all subgroups, with no significant disparity between sex, age, or diabetes subgroups.
+> **Zero fairness flags.** All 8 evaluated subgroups maintain AUC > 0.70 across sex, age bands, and diabetes strata.
 
 ---
 
-### Genomic Risk Stratification (PRS)
+### Real LASI Wave 1 Single-Visit Check (Prevalent Chronic Heart Disease)
+
+> **Methodological Note:** LASI Wave 1 is a **single-visit cross-sectional survey** (`66,859` processed adults aged 45+ across 40,419 households, split into `46,748` train / `20,100` held-out test with zero household overlap). Because Wave 1 has no longitudinal follow-up, results below evaluate discrimination against **existing (prevalent) self-reported chronic heart disease** rather than 10-year incident cardiovascular events.
+
+| Evaluation Metric (Real LASI Wave 1) | Result |
+|--------------------------------------|:------:|
+| **Full Complete-Case Set** | `n = 65,894` (`2,229` prevalent chronic HD cases, 3.38%) |
+| **NHANES Cox Prevalent HD AUC (Full Set)** | **0.6655** |
+| **Mean Predicted 10-yr Cox Risk (Prevalent HD vs No HD)** | **12.85%** vs **7.84%** |
+| **Mean Risk on Heart-Medicated vs Unmedicated Patients** | **13.24%** (SBP `130.8` mmHg) vs **7.88%** (SBP `128.0` mmHg) |
+| **Age-Gradient Risk (40–49 / 50–59 / 60–69 / 70+)** | **1.4%** -> **3.6%** -> **8.9%** -> **25.6%** |
+| **Risk-Factor Separation (Smokers / Diabetics / Males)** | Smokers `11.4%` vs `7.5%`; Diabetics `14.2%` vs `7.2%`; Males `10.5%` vs `6.2%` |
+| **Decile Prevalent-Rate Correlation** | **r = 0.8928** |
+| **Held-Out Split (`n = 19,743`, 662 cases)** | Age-only AUC **0.6397**, NHANES Cox AUC **0.6606**, LASI Logistic AUC **0.7277** |
+
+> Due to data usage agreements, processed LASI CSVs (`data/processed/lasi_*.csv`) are excluded from git via `.gitignore`. To reproduce the LASI Wave 1 pipeline locally from the processed release archive, place/pass the zip via `python run_pipeline.py --lasi-path path/to/lasi-processed.zip`.
+
+---
+
+### Genomic Risk Stratification (PRS — PGS002809)
 
 <p align="center">
   <img src="docs/figures/prs_quintiles.png" alt="PRS Quintile Distribution" width="800"/>
 </p>
 
-| Population | N | Mean Z-score | High Risk (Q5) | Low Risk (Q1) |
-|------------|--:|:-----------:|:--------------:|:-------------:|
-| **South Asian (SAS)** | 489 | +0.032 | **27.6%** | 12.9% |
-| European (EUR) | 503 | 0.000 | 24.9% | 14.1% |
-| East Asian (EAS) | — | — | **32.1%** | 4.6% |
-| African (AFR) | — | — | 7.1% | 30.1% |
-| American (AMR) | — | — | 9.2% | 41.8% |
+Exact pipeline details (`run_genomics.py`):
+- **Scoring file:** `PGS002809_hmPOS_GRCh37.txt.gz` (harmonized GRCh37 build from PGS Catalog; **column 5 is `effect_weight`** — verified identically across both plain `PGS002809` and `hmPOS` files; extracted to `data/genomics/PGS002809_posid.txt`).
+- **Variant matching:** Position-based matching (`hm_chr:hm_pos` with PLINK2 `--set-missing-var-ids @:#`) because 1000 Genomes Phase 3 VCFs use `.` in the ID column. **203 / 205 variants matched** across all **22 autosomes** (`7:6486067` / `rs7797644` and `14:75614505` / `rs3832966` indel were not present in the 1000G Phase 3 genotype calls).
 
-| Statistic | Value |
-|-----------|:-----:|
-| PGS Score | PGS002809 (205 CAD variants) |
-| Cohen's d (SAS vs EUR) | 0.035 |
-| Welch's t-test p-value | 0.586 |
-| KS test D-statistic | 0.050 |
-| Chromosomes Scored | **22/22** |
-| Total Samples | **2,504** |
+| Population | N | Mean Z (EUR-ref) | Q1 (%) | Q2 (%) | Q3 (%) | Q4 (%) | Q5 (%) |
+|------------|--:|:----------------:|:------:|:------:|:------:|:------:|:------:|
+| **South Asian (SAS)** | 489 | +0.0323 | 12.9 | 17.2 | 21.5 | 20.9 | **27.6** |
+| **European (EUR)** | 503 | 0.0000 | 14.1 | 18.7 | 20.3 | 22.1 | 24.9 |
+| **East Asian (EAS)** | 504 | — | 4.6 | 17.3 | 20.8 | 25.2 | **32.1** |
+| **African (AFR)** | 661 | — | 30.1 | 25.9 | 20.3 | 16.6 | 7.1 |
+| **American (AMR)** | 347 | — | 41.8 | 18.7 | 15.6 | 14.7 | 9.2 |
 
-> **Key Finding:** South Asians show slightly elevated representation in the highest genetic risk quintile (27.6% vs 20% expected), consistent with known elevated CAD burden. East Asians show even stronger enrichment (32.1%). The small Cohen's d (0.035) suggests the PRS captures marginal population-level differences — individual-level risk varies considerably.
+| Statistic (SAS vs EUR) | Value |
+|------------------------|:-----:|
+| PGS Score | PGS002809 (205 variants total, **203 matched**) |
+| Chromosomes Scored | **22 / 22** |
+| Total 1000G Phase 3 Samples | **2,504** |
+| Cohen's d (SAS vs EUR) | **0.0345** |
+| Welch's t-test | t = `0.5441`, p = **0.5865** |
+| Kolmogorov–Smirnov D-statistic | D = `0.0498`, p = `0.5463` |
+| SAS above EUR 80th Percentile | **19.6%** (vs 20.0% expected baseline) |
+
+---
+
+### Sensitivity Analysis (NHANES III CVD-Free & Diabetes Definition)
+
+| Scenario | Complete N | 10-yr Eval N (Events) | C-index | SBP HR | 10-yr AUC |
+|----------|:----------:|:---------------------:|:-------:|:------:|:---------:|
+| **Full cohort (Default: SR + HbA1c >= 6.5%)** | 9,673 | 8,258 (1,117) | 0.8222 | 1.0111 | 0.8786 |
+| **CVD-free cohort (SR + HbA1c >= 6.5%)** | 8,369 | 7,266 (704) | 0.8283 | 1.0123 | 0.8836 |
+| **Full cohort (+ serum glucose >= 126)** | 9,673 | 8,258 (1,117) | 0.8219 | 1.0112 | 0.8783 |
+| **CVD-free (+ serum glucose >= 126)** | 8,369 | 7,266 (704) | 0.8281 | 1.0124 | 0.8836 |
+
+> Excluding 1,304 participants with baseline prevalent CVD increases C-index from `0.8222` to `0.8283` and 10-yr AUC from `0.8786` to `0.8836`, while adding non-fasting serum glucose >= 126 (176 additional labels) leaves discrimination virtually unchanged.
 
 ---
 
@@ -148,49 +186,36 @@ Cross-sectional health surveys like **LASI (India)** suffer from a critical stat
 
 ---
 
-## 10 Novel Contributions
-
-| # | Contribution | What It Means |
-|:-:|-------------|---------------|
-| 1 | **Longitudinal transfer learning** | Cox model trained on NHANES III → transferred to South Asian context |
-| 2 | **Reverse causation fix** | SBP HR = 1.011 (positive) — higher BP correctly predicts higher risk |
-| 3 | **Decision Curve Analysis** | Net clinical benefit validated across 21%–49% treatment thresholds |
-| 4 | **Net Reclassification Index** | -0.072 vs cross-sectional (similar discrimination, Cox wins on causal correctness) |
-| 5 | **Fairness audit** | 0 flags across sex × age × diabetes subgroups |
-| 6 | **Multi-ancestry PRS** | PGS002809 scored on 5 populations (SAS, EUR, EAS, AFR, AMR) |
-| 7 | **Dual what-if engine** | Engine 1: WHO + published HRs; Engine 2: direct Cox model prediction |
-| 8 | **WHO 2019 CVD chart** | 280-cell South Asia (SEA-D) lab-based lookup table integrated |
-| 9 | **Monotonicity enforcement** | SBP ↑ → risk ↑ guaranteed by Cox model structure |
-| 10 | **107 automated tests** | Full coverage: discrimination, calibration, DCA, NRI, fairness, monotonicity |
-
----
-
 ## Project Structure
 
 ```
 CAD_PulseDigitalTwin/
 ├── src/
-│   ├── data/              # NHANES III parser, LASI loader, WHO chart, genomics
-│   ├── models/            # Cox model, logistic model, unified scorer, transfer
+│   ├── data/              # NHANES III parser, LASI Wave 1 importer, 700-cell WHO non-lab chart, genomics
+│   ├── models/            # Cox PH model, LASI logistic model, unified scorer, prevalence recalibration
 │   ├── genetics/          # PRS pipeline, multi-score aggregation, ancestry audit
 │   ├── validation/        # Discrimination, calibration, DCA, NRI, fairness
-│   └── whatif/            # Dual what-if engine, interventions, monotonicity
+│   └── whatif/            # Dual what-if engine (WHO non-lab + NHANES Cox), RCT interventions, monotonicity
 ├── app/
-│   ├── backend/           # FastAPI (6 endpoints)
-│   └── frontend/          # React + TypeScript (8 pages, production build)
-├── tests/                 # 107 tests across 9 modules
+│   ├── backend/           # FastAPI API + production SPA serving (port 8000)
+│   └── frontend/          # React + TypeScript + Vite (8 pages)
+├── tests/                 # 113 tests across 9 modules
 ├── data/
-│   ├── raw/               # NHANES III .dat + SAS read-in files
-│   ├── processed/         # nhanes3_cohort.csv (9,674 rows)
-│   └── genomics/          # PGS002809, 1000 Genomes scores, VCF panel
-├── artifacts/             # Trained model, validation results, PRS comparison
-├── docs/figures/          # README figures and charts
-├── parse_nhanes3.py       # NHANES III fixed-width data parser
+│   ├── raw/               # NHANES III SAS read-in files (+ .dat downloads)
+│   ├── processed/         # nhanes3_cohort.csv (and local gitignored lasi_*.csv)
+│   └── genomics/          # PGS002809, 1000G panel.tsv, prs_comparison.json
+├── artifacts/             # Trained models, validation_results.json, model_comparison.json, audits
+├── docs/figures/          # Generated validation & architecture plots
+├── parse_nhanes3.py       # NHANES III fixed-width data parser (SR + HbA1c >= 6.5% default)
 ├── train_cox.py           # Cox PH model training pipeline
-├── run_validation.py      # Full validation suite (80+ metrics)
-├── run_genomics.py        # 1000 Genomes PRS scoring pipeline
-├── audit.py               # 93-point dispatch audit
-└── pyproject.toml         # Project configuration
+├── run_validation.py      # Full NHANES III 10-yr validation + LASI prevalent check
+├── sensitivity_analysis.py # CVD-free & diabetes definition sensitivity suite
+├── reproducibility_audit.py # 38-point reproducibility & unseen data audit
+├── run_pipeline.py        # End-to-end orchestration pipeline
+├── run_genomics.py        # 1000 Genomes + PGS002809 position-based PLINK2 PRS pipeline
+├── gen_readme_figs.py     # Regenerate docs/figures/*.png from artifacts
+├── audit.py               # 97-point dispatch & integrity audit
+└── pyproject.toml         # Project & pytest configuration
 ```
 
 ---
@@ -199,38 +224,28 @@ CAD_PulseDigitalTwin/
 
 | Endpoint | Method | Description |
 |----------|:------:|-------------|
-| `/api/health` | GET | Health check + model status |
-| `/api/score` | POST | 10-year CVD risk prediction (Cox model) |
-| `/api/whatif` | POST | What-if intervention analysis (dual engine) |
-| `/api/who/{age}/{sex}/{sbp}/{smoking}/{diabetes}` | GET | WHO 2019 CVD risk chart lookup |
-| `/api/genetics` | GET | PRS population comparison data |
-| `/api/comparison` | GET | Full model comparison metrics |
+| `/api/health` | GET | Health check + model load status |
+| `/api/score` | POST | Multi-model cardiovascular risk prediction (NHANES Cox transfer + WHO non-lab chart) |
+| `/api/whatif` | POST | Dual-engine what-if intervention simulation |
+| `/api/who/{age}/{sex}/{sbp}/{smoking}?bmi=25` | GET | Official WHO 2019 **non-laboratory** South Asia chart lookup (700 cells) |
+| `/api/genetics` | GET | 1000 Genomes PRS ancestry comparison (`PGS002809`, 203/205 variants) |
+| `/api/comparison` | GET | Unified validation, Cox HRs, fairness, monotonicity, and LASI prevalent check |
 
 ---
 
-## Complete Setup Guide (Step-by-Step)
+## Setup & Reproduction Guide
 
-### Prerequisites
-
-| Requirement | Version | Check Command |
-|-------------|---------|--------------|
-| **Python** | 3.10+ | `python --version` |
-| **pip** | 23+ | `pip --version` |
-| **Git** | Any | `git --version` |
-| **Node.js** (for frontend dev only) | 18+ | `node --version` |
-| **PLINK2** (for genomics only) | 2.0+ | `plink2 --version` |
-
-### Step 1: Clone and Install
+### 1. Environment Installation
 
 ```bash
 git clone https://github.com/Sanika-gupta/SA-HEART-South-Asian-Cardiovascular-Risk-Twin.git
 cd SA-HEART-South-Asian-Cardiovascular-Risk-Twin
 ```
 
-**Windows:**
-```bash
+**Windows (PowerShell):**
+```powershell
 python -m venv venv
-venv\Scripts\activate
+.\venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 ```
 
@@ -241,433 +256,73 @@ source venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-### Step 2: Download Datasets
+### 2. Datasets
 
-> The raw data files are **not included** in the repo (they are too large). You must download them manually.
+- **NHANES III raw `.dat` files** (~320 MB total) for running `parse_nhanes3.py` from scratch:
+  - [`exam.dat`](https://wwwn.cdc.gov/nchs/data/nhanes3/1a/exam.dat) -> `data/raw/exam.dat`
+  - [`lab.dat`](https://wwwn.cdc.gov/nchs/data/nhanes3/1a/lab.dat) -> `data/raw/lab.dat`
+  - [`adult.dat`](https://wwwn.cdc.gov/nchs/data/nhanes3/1a/adult.dat) -> `data/raw/adult.dat`
+  - [`NHANES_III_MORT_2019_PUBLIC.dat`](https://ftp.cdc.gov/pub/Health_Statistics/NCHS/datalinkage/linked_mortality/NHANES_III_MORT_2019_PUBLIC.dat) -> `data/raw/mortality.dat`
+- **Processed NHANES III cohort** (`data/processed/nhanes3_cohort.csv`), SAS read-in files, `PGS002809` scoring files, 1000G `panel.tsv`, trained `.pkl` artifacts, and JSON results are already included.
+- **LASI Wave 1 (Restricted)**: Obtain LASI Wave 1 through IIPS/Gateway to Global Aging and import with `python run_pipeline.py --lasi-path /path/to/lasi-processed.zip`.
+- **1000 Genomes VCFs + PLINK2 (Optional for re-running genomics)**: `python run_genomics.py` downloads `PGS002809_hmPOS_GRCh37.txt.gz`, 1000G Phase 3 VCFs (chr 1–22), and scores with PLINK2 using position IDs (`@:#`).
 
-#### 2a. NHANES III Data (Required — ~320 MB)
-
-These are the core training data files. Download all 4:
-
-| File | Download Link | Size | Place In |
-|------|--------------|------|----------|
-| **Exam data** | [exam.dat](https://wwwn.cdc.gov/nchs/data/nhanes3/1a/exam.dat) | 195 MB | `data/raw/exam.dat` |
-| **Lab data** | [lab.dat](https://wwwn.cdc.gov/nchs/data/nhanes3/1a/lab.dat) | 58 MB | `data/raw/lab.dat` |
-| **Adult questionnaire** | [adult.dat](https://wwwn.cdc.gov/nchs/data/nhanes3/1a/adult.dat) | 67 MB | `data/raw/adult.dat` |
-| **Mortality follow-up** | [NHANES_III_MORT_2019_PUBLIC.dat](https://ftp.cdc.gov/pub/Health_Statistics/NCHS/datalinkage/linked_mortality/NHANES_III_MORT_2019_PUBLIC.dat) | 2 MB | `data/raw/mortality.dat` |
-
-**Quick download (Linux/macOS):**
-```bash
-mkdir -p data/raw
-cd data/raw
-curl -O https://wwwn.cdc.gov/nchs/data/nhanes3/1a/exam.dat
-curl -O https://wwwn.cdc.gov/nchs/data/nhanes3/1a/lab.dat
-curl -O https://wwwn.cdc.gov/nchs/data/nhanes3/1a/adult.dat
-curl -o mortality.dat https://ftp.cdc.gov/pub/Health_Statistics/NCHS/datalinkage/linked_mortality/NHANES_III_MORT_2019_PUBLIC.dat
-cd ../..
-```
-
-**Quick download (Windows PowerShell):**
-```powershell
-mkdir data\raw -Force
-Invoke-WebRequest -Uri "https://wwwn.cdc.gov/nchs/data/nhanes3/1a/exam.dat" -OutFile "data\raw\exam.dat"
-Invoke-WebRequest -Uri "https://wwwn.cdc.gov/nchs/data/nhanes3/1a/lab.dat" -OutFile "data\raw\lab.dat"
-Invoke-WebRequest -Uri "https://wwwn.cdc.gov/nchs/data/nhanes3/1a/adult.dat" -OutFile "data\raw\adult.dat"
-Invoke-WebRequest -Uri "https://ftp.cdc.gov/pub/Health_Statistics/NCHS/datalinkage/linked_mortality/NHANES_III_MORT_2019_PUBLIC.dat" -OutFile "data\raw\mortality.dat"
-```
-
-#### 2b. SAS Read-in Programs (Already included in repo)
-
-The SAS column-definition files (`exam.sas`, `lab.sas`, `adult.sas`, `mortality_readin.sas`) are **already in the repo** at `data/raw/`. No download needed.
-
-#### 2c. PGS Catalog Score File (Already included in repo)
-
-`PGS002809.txt` is **already in the repo** at `data/genomics/PGS002809.txt`. No download needed.
-
-#### 2d. 1000 Genomes VCFs (Optional — for genomics pipeline only, ~15 GB)
-
-Only needed if you want to re-run the PRS scoring pipeline. The pre-computed scores are already in the repo.
+### 3. Run Pipeline & Audits
 
 ```bash
-mkdir -p data/genomics/vcf
-cd data/genomics/vcf
-for chr in $(seq 1 22); do
-  curl -O "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/ALL.chr${chr}.phase3_shapeit2_mvncall_integrated_v5b.20130502.genotypes.vcf.gz"
-done
-cd ../../..
-```
-
-#### 2e. PLINK2 Binary (Optional — for genomics pipeline only)
-
-Download from [cog-genomics.org/plink/2.0](https://www.cog-genomics.org/plink/2.0/):
-- **Windows:** Download `plink2_win_avx2.zip`, extract `plink2.exe` → place in `tools/plink2.exe`
-- **macOS:** `brew install plink2` or download from site
-- **Linux:** Download `plink2_linux_avx2.zip`, extract to `tools/plink2`
-
-#### 2f. 1000 Genomes Sample Panel (Already included in repo)
-
-`panel.tsv` is **already in the repo** at `data/genomics/panel.tsv`. Maps sample IDs to population codes (SAS, EUR, EAS, AFR, AMR).
-
----
-
-### Step 3: Run the Data Pipeline
-
-Run these scripts **in order**:
-
-```bash
-# Step 3a: Parse NHANES III raw data → data/processed/nhanes3_cohort.csv
 python parse_nhanes3.py
-# Output: 9,674 adults aged 40+, 11 columns
-```
-
-```bash
-# Step 3b: Train Cox Proportional Hazards model → artifacts/nhanes_cox_model.pkl
 python train_cox.py
-# Output: Concordance = 0.822, SBP HR = 1.011
-```
-
-```bash
-# Step 3c: Run full validation suite → artifacts/validation_results.json
+python run_pipeline.py          # Requires local LASI Wave 1 data or --lasi-path
 python run_validation.py
-# Output: AUC = 0.878, NRI = -0.072, 0 fairness flags
-```
-
-```bash
-# Step 3d (Optional): Run genomics PRS pipeline → artifacts/prs_comparison.json
-# Requires: PLINK2 + 1000 Genomes VCFs (Step 2d and 2e)
-python run_genomics.py
-# Output: 2,504 samples scored across 22 chromosomes
-```
-
-> **Note:** Steps 3a–3c take about 2–3 minutes total. Step 3d takes 15–30 minutes (downloads ~15 GB of VCFs and runs PLINK2 scoring).
-
----
-
-### Step 4: Run Tests
-
-```bash
+python sensitivity_analysis.py
+python reproducibility_audit.py
+python gen_readme_figs.py
+python audit.py
 pytest tests/ -v
 ```
 
-**Expected output:** `107 passed, 2 xfailed`
+### 4. Start the Web Application
 
-The 2 xfails are expected:
-- `test_bmi_monotonic_increasing` — BMI coefficient is very weak (HR = 1.006), so monotonicity can wobble in synthetic unit-test fixtures
-- `test_risk_band_low` — Synthetic test fixture over-predicts risk; passes with the real trained model
+**One-click (Windows):** Double-click `start_server.bat` (starts FastAPI + built React SPA at `http://localhost:8000`).
 
----
-
-### Step 5: Start the Application
-
-#### Option A: One-click (Windows)
-
-Double-click `start_server.bat` in the project root.
-
-#### Option B: Command line
-
+**Command line:**
 ```bash
-python -m uvicorn app.backend.main:app --host 0.0.0.0 --port 8001 --reload
+# Build frontend (if editing UI)
+cd app/frontend && npm install && npm run build && cd ../..
+
+# Start API + production UI on port 8000
+python -m uvicorn app.backend.main:app --host 0.0.0.0 --port 8000
 ```
 
-#### Option C: From the app directory
+In development mode, run Vite on port `3000` (`cd app/frontend && npm run dev`), which proxies `/api` requests to `http://localhost:8000`.
+
+### 5. Example API Calls (Port 8000)
 
 ```bash
-cd app/backend
-uvicorn main:app --host 0.0.0.0 --port 8001 --reload
-```
-
-**Once running, open in your browser:**
-
-| URL | What It Does |
-|-----|-------------|
-| `http://localhost:8001/docs` | Interactive Swagger UI — test all endpoints |
-| `http://localhost:8001/api/health` | Health check — confirms models are loaded |
-| `http://localhost:8001/api/score` | POST — predict 10-year CVD risk |
-| `http://localhost:8001/api/whatif` | POST — what-if intervention simulation |
-| `http://localhost:8001/api/who/{age}/{sex}/{sbp}/{smoking}/{diabetes}` | GET — WHO 2019 risk chart lookup |
-| `http://localhost:8001/api/genetics` | GET — PRS ancestry comparison |
-| `http://localhost:8001/api/comparison` | GET — full model comparison metrics |
-
-#### Step 5b: Start the React Frontend (Optional — for development)
-
-The production build is already at `app/frontend/dist/`. To run the dev server:
-
-```bash
-cd app/frontend
-npm install
-npm run dev
-```
-
-Opens at `http://localhost:5173` with hot-reload.
-
----
-
-### Step 6: Try It Out — Example API Calls
-
-**Score a patient (55-year-old male smoker, SBP 140):**
-```bash
-curl -X POST http://localhost:8001/api/score \
+# Score patient
+curl -X POST http://localhost:8000/api/score \
   -H "Content-Type: application/json" \
   -d '{"age": 55, "sex": 1, "sbp": 140, "dbp": 90, "bmi": 28, "smoking": 1, "diabetes": 0}'
-```
 
-**WHO chart lookup:**
-```bash
-curl http://localhost:8001/api/who/55/M/140/true/false
-```
+# Official WHO 2019 non-lab South Asia chart (BMI = 28)
+curl "http://localhost:8000/api/who/55/M/140/true?bmi=28"
 
-**What-if simulation (what if this patient quits smoking?):**
-```bash
-curl -X POST http://localhost:8001/api/whatif \
+# What-if simulation
+curl -X POST http://localhost:8000/api/whatif \
   -H "Content-Type: application/json" \
-  -d '{"patient": {"age": 55, "sex": 1, "sbp": 140, "dbp": 90, "bmi": 28, "smoking": 1, "diabetes": 0}, "interventions": ["quit_smoking"]}'
-```
-
-**Get model comparison:**
-```bash
-curl http://localhost:8001/api/comparison
-```
-
-**Get PRS genetics data:**
-```bash
-curl http://localhost:8001/api/genetics
-```
-
----
-
-### API Input Reference
-
-#### `/api/score` (POST)
-
-| Field | Type | Range | Required | Default | Description |
-|-------|------|-------|:--------:|:-------:|-------------|
-| `age` | int | 40–90 | Yes | — | Age in years |
-| `sex` | int | 0 or 1 | Yes | — | 0 = Female, 1 = Male |
-| `sbp` | float | 70–250 | Yes | — | Systolic blood pressure (mmHg) |
-| `dbp` | float | 30–150 | No | 85 | Diastolic blood pressure (mmHg) |
-| `bmi` | float | 12–60 | No | 25 | Body Mass Index (kg/m²) |
-| `smoking` | int | 0 or 1 | No | 0 | Current smoker (0 = No, 1 = Yes) |
-| `diabetes` | int | 0 or 1 | No | 0 | Has diabetes (0 = No, 1 = Yes) |
-| `total_cholesterol` | float | 100–400 | No | — | Total cholesterol (mg/dL) |
-| `hdl` | float | 20–120 | No | — | HDL cholesterol (mg/dL) |
-
-#### `/api/score` Response
-
-```json
-{
-  "patient": { "age": 55, "sex": 1, "sbp": 140.0, ... },
-  "models": {
-    "nhanes_transfer": {
-      "risk_10yr": 0.061,
-      "risk_percent": "6.1%",
-      "risk_band": "Moderate",
-      "reverse_causation": false
-    },
-    "who_chart": {
-      "risk_10yr": 0.11,
-      "risk_percent": "11%",
-      "risk_band": "High"
-    }
-  },
-  "primary_risk": 0.061,
-  "primary_band": "Moderate",
-  "primary_model": "nhanes_transfer"
-}
-```
-
-#### `/api/whatif` (POST)
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `patient` | object | Same fields as `/api/score` |
-| `interventions` | list[str] | `["quit_smoking", "bp_medication", "statin", "weight_loss", "exercise"]` |
-| `bp_reduction_mmhg` | float | Custom BP reduction (0–60 mmHg) |
-| `weight_loss_kg` | float | Custom weight loss (0–50 kg) |
-
----
-
-### Troubleshooting
-
-| Problem | Solution |
-|---------|----------|
-| `ModuleNotFoundError: No module named 'src'` | Run `pip install -e .` from the project root |
-| `FileNotFoundError: data/raw/exam.dat` | Download NHANES III data files (Step 2a) |
-| `Models not loaded (503 error)` | Run `python train_cox.py` first (Step 3b) |
-| `PLINK2 not found` | Download PLINK2 and place in `tools/` (Step 2e) |
-| `No valid variants` in PLINK2 | Ensure you're using position-based scoring (run_genomics.py handles this) |
-| Port 8001 already in use | Kill the other process: `lsof -i :8001` (Mac) or `netstat -ano | findstr :8001` (Windows) |
-| Frontend blank page | Run `cd app/frontend && npm install && npm run build` |
-
----
-
-## Data Sources and Download Links
-
-| Source | What It Provides | Download Link | Size |
-|--------|-----------------|---------------|------|
-| **NHANES III Exam** | BP, BMI, demographics (40+ adults) | [exam.dat](https://wwwn.cdc.gov/nchs/data/nhanes3/1a/exam.dat) | 195 MB |
-| **NHANES III Lab** | Cholesterol, glucose, blood markers | [lab.dat](https://wwwn.cdc.gov/nchs/data/nhanes3/1a/lab.dat) | 58 MB |
-| **NHANES III Adult** | Smoking, diabetes, medical history | [adult.dat](https://wwwn.cdc.gov/nchs/data/nhanes3/1a/adult.dat) | 67 MB |
-| **NHANES III Mortality** | Death records linked through 2019 | [NHANES_III_MORT_2019_PUBLIC.dat](https://ftp.cdc.gov/pub/Health_Statistics/NCHS/datalinkage/linked_mortality/NHANES_III_MORT_2019_PUBLIC.dat) | 2 MB |
-| **PGS002809** | 205 CAD-associated genetic variants | [PGS Catalog](https://www.pgscatalog.org/score/PGS002809/) | 15 KB |
-| **1000 Genomes Phase 3** | 2,504 samples, 22 chromosomes VCFs | [1000 Genomes FTP](https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/) | ~15 GB |
-| **WHO 2019 CVD Charts** | South Asia (SEA-D) risk lookup | [WHO Publication](https://www.who.int/publications/i/item/9789240081178) | Built-in |
-| **PLINK2** | Genomics scoring tool | [cog-genomics.org/plink/2.0](https://www.cog-genomics.org/plink/2.0/) | ~10 MB |
-
-> **What's already in the repo:** SAS read-in programs, PGS002809 scoring file, 1000G sample panel, pre-computed PRS scores, trained model, validation results, production frontend build. You only **need** to download the NHANES III .dat files to re-run the full pipeline from scratch.
-
----
-
-## Technologies
-
-| Category | Stack |
-|----------|-------|
-| **Language** | Python 3.10 |
-| **ML/Stats** | lifelines, scikit-learn, scipy, numpy, pandas |
-| **Genomics** | PLINK2, PGS Catalog |
-| **Backend** | FastAPI, uvicorn |
-| **Frontend** | React, TypeScript, Vite |
-| **Testing** | pytest (107 tests) |
-| **Audit** | Custom 93-point dispatch audit |
-
----
-
-## External Validation on Unseen Data (LASI — 20,000 Indian Patients)
-
-The model was trained exclusively on US NHANES III data and then tested on **20,000 unseen Indian patients** from the Longitudinal Ageing Study in India (LASI). The model has never seen this data during training.
-
-### Group-Level Predictions
-
-| Group | Predicted 10yr Risk | Comparison | Ratio | Verdict |
-|-------|:-------------------:|:----------:|:-----:|:-------:|
-| **WITH heart disease** | 12.7% | vs 7.9% without | **1.6×** | ✅ Correct |
-| **Smokers** | 12.0% | vs 7.4% non-smokers | **1.6×** | ✅ Correct |
-| **Diabetic** | 12.9% | vs 6.9% non-diabetic | **1.9×** | ✅ Correct |
-| **Male** | 9.5% | vs 6.5% female | **1.5×** | ✅ Correct |
-
-### Age-Risk Gradient (Must Increase with Age)
-
-| Age Group | Predicted 10yr Risk |
-|:---------:|:-------------------:|
-| 40–49 | 1.6% |
-| 50–59 | 3.6% |
-| 60–69 | 8.5% |
-| 70–90 | 22.2% |
-
-> **Monotonically increasing** ✅ — risk rises 14× from youngest to oldest group, matching clinical expectation.
-
-### Reverse Causation Proof
-
-| Group | Mean SBP | Heart Disease | Predicted Risk |
-|-------|:--------:|:------------:|:--------------:|
-| **On BP medication** | 110 mmHg (low — drugs!) | 100% | 12.0% |
-| **Not on medication** | 124 mmHg (higher) | 0.2% | 7.9% |
-
-> A naive cross-sectional model would predict **lower** risk for medicated patients (their BP is artificially low). Our longitudinal Cox model correctly assigns them **higher** risk because it learned from pre-outcome NHANES III data where BP was measured **before** death occurred.
-
----
-
-## Reproducibility Audit (36/36 PASS)
-
-Run the full audit with:
-```bash
-python reproducibility_audit.py
-```
-
-```
-REPRODUCIBILITY AUDIT — CAD PulseDigitalTwin
-══════════════════════════════════════════════
-
-[A] REPRODUCIBILITY — Retrain from Scratch
-  ✓ Model retrains successfully
-  ✓ SBP hazard ratio > 1 (correct direction)
-  ✓ Concordance index > 0.80
-  ✓ All coefficients match (tolerance 0.1)
-
-[B] 70/30 HOLDOUT VALIDATION
-  ✓ Train concordance > 0.80
-  ✓ Test concordance > 0.80
-  ✓ Train-test gap < 0.02 (no overfitting)
-  ✓ Train AUC > 0.80
-  ✓ Test AUC > 0.80
-  ✓ AUC difference < 0.02
-
-[C] EXTERNAL VALIDATION — LASI (20,000 Unseen Indian Patients)
-  ✓ LASI data loads (20,000 subjects)
-  ✓ AUC on external data > 0.60
-  ✓ Heart disease group has higher predicted risk
-  ✓ Smokers have higher predicted risk
-  ✓ Diabetics have higher predicted risk
-  ✓ Males have higher predicted risk
-  ✓ Risk increases monotonically with age
-
-[D] TEMPORAL VALIDATION
-  ✓ SBP HR > 1 in early follow-up (≤15yr)
-  ✓ SBP HR > 1 in late follow-up (>15yr)
-  ✓ Full model concordance > 0.80
-
-[E] BOOTSTRAP STABILITY (50 resamples)
-  ✓ SBP HR 95% CI excludes 1.0
-  ✓ Smoking HR 95% CI excludes 1.0
-  ✓ Diabetes HR 95% CI excludes 1.0
-  ✓ Age HR coefficient variation < 5%
-  ✓ Smoking HR coefficient variation < 5%
-
-[F] DATA INTEGRITY
-  ✓ NHANES III data loads (9,674 subjects)
-  ✓ No missing values in model features
-  ✓ Age range correct (40–90)
-  ✓ SBP range physiologically valid (70–250)
-  ✓ BMI range physiologically valid (12–60)
-  ✓ Binary features are 0/1
-
-══════════════════════════════════════════════
-RESULT: 36/36 PASS — ALL CHECKS PASSED
-══════════════════════════════════════════════
-```
-
-Key reproducibility metrics:
-
-| Metric | Value |
-|--------|:-----:|
-| Holdout Train C-index | 0.8236 |
-| Holdout Test C-index | 0.8175 |
-| Train–Test Gap | 0.006 (no overfitting) |
-| External LASI AUC | 0.643 |
-| Bootstrap SBP HR 95% CI | [1.007, 1.013] (excludes 1.0) |
-| Decile Calibration r | 0.742 |
-
----
-
-## Quality Assurance
-
-```
-AUDIT: 93 PASS / 0 FAIL / 0 WARN — VERDICT: READY TO SHIP
-
-Category Breakdown:
-  [1] Source Code Modules ......... 24/24 PASS
-  [2] Pipeline Scripts ............ 5/5   PASS
-  [3] Application ................. 11/11  PASS
-  [4] Data Files .................. 15/15  PASS
-  [5] Model Artifact .............. 5/5   PASS
-  [6] Validation Results .......... 6/6   PASS
-  [7] Genomics / PRS .............. 11/11  PASS
-  [8] Test Modules ................ 10/10  PASS
-  [9] Config + Docs ............... 4/4   PASS
-  [10] WHO CVD Risk Chart ......... 2/2   PASS
-
-REPRODUCIBILITY AUDIT: 36/36 PASS
-EXTERNAL VALIDATION: 20,000 unseen LASI patients — all predictions correct
-
-pytest: 107 passed, 2 xfailed in 4.9s
+  -d '{"patient": {"age": 55, "sex": 1, "sbp": 140, "dbp": 90, "bmi": 28, "smoking": 1, "diabetes": 0}, "interventions": ["quit_smoking", "reduce_bp"], "bp_reduction_mmhg": 15}'
 ```
 
 ---
 
 ## References
 
-1. CDC NHANES III — [cdc.gov/nchs/nhanes](https://www.cdc.gov/nchs/nhanes/)
-2. WHO CVD Risk Charts 2019 — [who.int/publications/i/item/9789240081178](https://www.who.int/publications/i/item/9789240081178)
-3. PGS Catalog PGS002809 — [pgscatalog.org/score/PGS002809](https://www.pgscatalog.org/score/PGS002809/)
-4. 1000 Genomes Project — [internationalgenome.org](https://www.internationalgenome.org/)
-5. PLINK2 — [cog-genomics.org/plink/2.0](https://www.cog-genomics.org/plink/2.0/)
-6. lifelines — [lifelines.readthedocs.io](https://lifelines.readthedocs.io/)
+1. CDC NHANES III & Linked Mortality Files — [cdc.gov/nchs/nhanes](https://www.cdc.gov/nchs/nhanes/)
+2. WHO CVD Risk Chart Working Group (2019), *Lancet Global Health* — Non-laboratory South Asia charts:
+   - [WHO Non-Laboratory CVD Risk Charts PDF](https://www.who.int/docs/default-source/ncds/cvd-risk-non-laboratory-based-charts.pdf)
+   - [WHO South Asia Chart PDF](https://www.who.int/docs/default-source/cardiovascular-diseases/south-asia.pdf?sfvrsn=c5b0d9a32)
+3. IIPS Longitudinal Ageing Study in India (LASI) Wave 1 — [iipsindia.ac.in/lasi](https://www.iipsindia.ac.in/lasi)
+4. PGS Catalog PGS002809 — [pgscatalog.org/score/PGS002809](https://www.pgscatalog.org/score/PGS002809/)
+5. 1000 Genomes Project Phase 3 — [internationalgenome.org](https://www.internationalgenome.org/)
+6. PLINK2 — [cog-genomics.org/plink/2.0](https://www.cog-genomics.org/plink/2.0/)
+7. `lifelines` — [lifelines.readthedocs.io](https://lifelines.readthedocs.io/)

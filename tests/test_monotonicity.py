@@ -20,7 +20,8 @@ def _make_cox_scorer():
 
 class TestMonotonicitySweeps:
     @pytest.fixture(scope="class")
-    def scorer(self):
+    @classmethod
+    def scorer(cls):
         return _make_cox_scorer()
 
     @pytest.fixture
@@ -69,7 +70,8 @@ class TestMonotonicitySweeps:
 
 class TestMonotonicityBinary:
     @pytest.fixture(scope="class")
-    def scorer(self):
+    @classmethod
+    def scorer(cls):
         return _make_cox_scorer()
 
     @pytest.fixture

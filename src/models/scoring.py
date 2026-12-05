@@ -115,21 +115,21 @@ class UnifiedScorer:
                     "reverse_causation": True,
                 }
 
-        # 3. WHO 2019 chart
+        # 3. WHO 2019 non-laboratory chart (South Asia)
         sex_code = "M" if patient.get("sex", 0) == 1 else "F"
         who_risk = who_cvd_risk(
             patient.get("age", 60),
             sex_code,
             patient.get("sbp", 130),
             patient.get("smoking", False),
-            patient.get("diabetes", False),
+            bmi=patient.get("bmi", 25.0),
         )
         if who_risk is not None:
             result["models"]["who_chart"] = {
                 "risk_10yr": float(who_risk),
                 "risk_percent": f"{who_risk * 100:.0f}%",
                 "risk_band": _risk_band(who_risk),
-                "description": "10-year CVD risk (WHO 2019 South Asia chart)",
+                "description": "10-year CVD risk (WHO 2019 South Asia non-lab chart)",
                 "reverse_causation": False,
             }
 

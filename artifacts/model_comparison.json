@@ -1,5 +1,5 @@
 {
-  "concordance": 0.8219018078747594,
+  "concordance": 0.8222043695266713,
   "n_subjects": 9673,
   "n_events": 2448,
   "median_followup_years": 20.0,
@@ -13,34 +13,91 @@
     "diabetes"
   ],
   "hazard_ratios": {
-    "age": 1.0935503015750434,
-    "sex": 1.325647277058195,
-    "sbp": 1.011165001727422,
-    "dbp": 0.9967987011002688,
-    "bmi": 1.0064838115022232,
-    "smoking": 1.4780029336299263,
-    "diabetes": 1.63347603729256
+    "age": 1.0938664052386138,
+    "sex": 1.3274747703800442,
+    "sbp": 1.011074862972676,
+    "dbp": 0.9969777939950828,
+    "bmi": 1.0067486425864716,
+    "smoking": 1.4770737340120113,
+    "diabetes": 1.7000869984596494
   },
   "data_source": "NHANES III (1988-1994) with mortality follow-up through 2019",
   "validation": {
-    "auc_cox": 0.8181630232414251,
+    "auc_cox": 0.8785671203787828,
     "auc_cox_ci": [
-      0.8086510793270065,
-      0.827408602662033
+      0.8688466959358332,
+      0.8889343722829768
     ],
-    "auc_logistic": 0.8191351892162488,
-    "calibration_slope": 0.9748153887794198,
-    "eo_ratio": 0.39804173184393493,
-    "nri_categorical": 0.2168027853711766,
-    "nri_continuous": 0.0,
+    "auc_logistic": 0.8798528978322188,
+    "calibration_slope": 1.2934439227902501,
+    "eo_ratio": 0.8727682200663153,
+    "nri_categorical": -0.06923916601485589,
+    "nri_continuous": -1.1417796559065965,
     "dca_useful": true,
     "fairness_flags": 0
   },
   "genomics": {
-    "prs_source": "PGS002809 (205 variants)",
+    "prs_source": "PGS002809 (203/205 variants matched)",
     "reference_population": "1000 Genomes Phase 3 (2,504 samples)",
     "sas_vs_eur_cohens_d": 0.0345,
     "sas_above_eur_80th_pct": 19.6,
     "welch_p": 0.5864847954529524
+  },
+  "nhanes_cox": {
+    "concordance": 0.8222043695266713,
+    "sbp_hr": 1.011074862972676,
+    "sbp_direction_correct": true
+  },
+  "monotonicity": {
+    "passed": 5,
+    "total": 6
+  },
+  "lasi_prevalent_check": {
+    "note": "Single-visit cross-sectional check against prevalent chronic heart disease (not 10-year prospective validation)",
+    "n_total": 66859,
+    "n_evaluated": 65894,
+    "n_prevalent_cases": 2229,
+    "auc_prevalent_hd": 0.6654625382687257,
+    "mean_risk_hd": 0.1284881836218975,
+    "mean_risk_no_hd": 0.07841724967136497,
+    "n_full": 66859,
+    "n_test_evaluated": 19743,
+    "n_events_test": 662,
+    "age_only_auc": {
+      "auc": 0.6397028425961448,
+      "ci_low": 0.6192770291716005,
+      "ci_high": 0.6625649284288073,
+      "n_bootstrap": 200
+    },
+    "lasi_logistic_auc": {
+      "auc": 0.727749769586202,
+      "ci_low": 0.7106309797723492,
+      "ci_high": 0.7488161060700059,
+      "n_bootstrap": 200
+    },
+    "nhanes_transfer_auc": {
+      "auc": 0.6605610902542841,
+      "ci_low": 0.6410652622006651,
+      "ci_high": 0.6817293917841317,
+      "n_bootstrap": 200
+    },
+    "nri_vs_age_only": {
+      "categorical": {
+        "event_nri": -0.9561933534743202,
+        "nonevent_nri": 0.9799800849012106,
+        "total_nri": 0.023786731426890362,
+        "events_reclassified_up": 0,
+        "events_reclassified_down": 633,
+        "nonevents_reclassified_down": 18699,
+        "nonevents_reclassified_up": 0,
+        "n_events": 662,
+        "n_nonevents": 19081
+      },
+      "continuous": {
+        "event_nri": -1.0,
+        "nonevent_nri": 1.0,
+        "total_nri": 0.0
+      }
+    }
   }
 }

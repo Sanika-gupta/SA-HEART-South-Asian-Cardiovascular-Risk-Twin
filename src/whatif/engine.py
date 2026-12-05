@@ -78,13 +78,13 @@ class WHOHazardRatioEngine:
         """
         params = intervention_params or {}
 
-        # Baseline WHO risk
+        # Baseline WHO non-lab risk
         baseline = who_cvd_risk(
             patient["age"],
             patient["sex"],
             patient["sbp"],
             patient.get("smoking", False),
-            patient.get("diabetes", False),
+            bmi=patient.get("bmi", 25.0),
         )
         if baseline is None:
             raise ValueError(f"Patient age {patient['age']} outside WHO chart range (40-74)")

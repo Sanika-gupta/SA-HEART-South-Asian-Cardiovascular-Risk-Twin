@@ -29,25 +29,29 @@ export interface ModelResult {
   reverse_causation: boolean;
 }
 
+export interface InterventionDetail {
+  name: string;
+  description: string;
+  hr?: number;
+  reference: string;
+  detail: string;
+}
+
+export interface WhatIfEngineResult {
+  baseline_risk: number;
+  projected_risk: number;
+  risk_reduction_pct: number;
+  ci_low?: number;
+  ci_high?: number;
+  baseline_band: string;
+  projected_band: string;
+  interventions: InterventionDetail[];
+  error?: string;
+}
+
 export interface WhatIfResult {
-  who_hr_engine?: {
-    baseline_risk: number;
-    projected_risk: number;
-    risk_reduction_pct: number;
-    ci_low: number;
-    ci_high: number;
-    baseline_band: string;
-    projected_band: string;
-    interventions: string[];
-  };
-  nhanes_cox_engine?: {
-    baseline_risk: number;
-    projected_risk: number;
-    risk_reduction_pct: number;
-    baseline_band: string;
-    projected_band: string;
-    interventions: string[];
-  };
+  who_hr_engine?: WhatIfEngineResult;
+  nhanes_cox_engine?: WhatIfEngineResult;
 }
 
 async function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
@@ -77,9 +81,9 @@ export const api = {
       body: JSON.stringify({ patient, interventions, ...params }),
     }),
 
-  whoChart: (age: number, sex: string, sbp: number, smoking: boolean, diabetes: boolean) =>
-    fetchJSON<{ risk_10yr: number; risk_percent: string; risk_band: string }>(
-      `/who/${age}/${sex}/${sbp}/${smoking}/${diabetes}`
+  whoChart: (age: number, sex: string, sbp: number, smoking: boolean, bmi: number = 25) =>
+    fetchJSON<{ risk_10yr: number; risk_percent: string; risk_band: string; bmi: number; source: string }>(
+      `/who/${age}/${sex}/${sbp}/${smoking}?bmi=${bmi}`
     ),
 
   genetics: () => fetchJSON<Record<string, unknown>>('/genetics'),

@@ -29,8 +29,8 @@ PGS_SCORES = {
     },
     "PGS002809": {
         "url": "https://ftp.ebi.ac.uk/pub/databases/spot/pgs/scores/PGS002809/ScoringFiles/Harmonized/PGS002809_hmPOS_GRCh37.txt.gz",
-        "n_variants": 181,
-        "source": "Simplified CAD PRS",
+        "n_variants": 205,
+        "source": "Ahmed et al. 2022 (GRS_CAD)",
     },
 }
 
@@ -184,7 +184,7 @@ def get_population_samples(pop_code: str, dest_dir: Path) -> Path:
 
 
 def plink2_score(vcf_path: Path, pgs_file: Path, out_prefix: Path) -> Path:
-    """Run PLINK2 --score on a VCF."""
+    """Run PLINK2 --score on a VCF (column 5 is effect_weight in PGS Catalog format)."""
     _check_plink2()
 
     score_path = Path(str(out_prefix) + ".sscore")
@@ -194,7 +194,7 @@ def plink2_score(vcf_path: Path, pgs_file: Path, out_prefix: Path) -> Path:
     cmd = [
         "plink2",
         "--vcf", str(vcf_path),
-        "--score", str(pgs_file), "1", "4", "6", "header", "cols=+scoresums",
+        "--score", str(pgs_file), "1", "4", "5", "header", "cols=+scoresums",
         "--out", str(out_prefix),
     ]
     subprocess.run(cmd, check=True, capture_output=True)

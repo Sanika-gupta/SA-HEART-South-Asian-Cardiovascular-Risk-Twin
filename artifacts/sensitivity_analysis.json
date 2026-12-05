@@ -1,0 +1,45 @@
+{
+  "full_cohort": {
+    "n": 9673,
+    "cvd_deaths": 2448,
+    "n_10yr_eval": 8258,
+    "events_10yr": 1117,
+    "concordance": 0.8222043695266713,
+    "sbp_hr": 1.011074862972676,
+    "sbp_p": 9.397911716134916e-23,
+    "auc_10yr": 0.8785671203787828
+  },
+  "cvd_free": {
+    "n": 8369,
+    "cvd_deaths": 1805,
+    "n_10yr_eval": 7266,
+    "events_10yr": 704,
+    "concordance": 0.82833840396712,
+    "sbp_hr": 1.0123311284596304,
+    "sbp_p": 4.085665982818581e-21,
+    "auc_10yr": 0.8836160244243717
+  },
+  "with_glucose_diabetes": {
+    "n": 9673,
+    "cvd_deaths": 2448,
+    "n_10yr_eval": 8258,
+    "events_10yr": 1117,
+    "concordance": 0.8219018078747594,
+    "sbp_hr": 1.011165001727422,
+    "sbp_p": 4.5237514806930085e-23,
+    "auc_10yr": 0.8783140017478852
+  },
+  "cvd_free_with_glucose_diabetes": {
+    "n": 8369,
+    "cvd_deaths": 1805,
+    "n_10yr_eval": 7266,
+    "events_10yr": 704,
+    "concordance": 0.8281156937772766,
+    "sbp_hr": 1.0124047343136136,
+    "sbp_p": 2.5913307899804938e-21,
+    "auc_10yr": 0.883632042960849
+  },
+  "preexisting_cvd_count": 1304,
+  "diabetes_without_glucose": 1643,
+  "diabetes_with_glucose": 1819
+}

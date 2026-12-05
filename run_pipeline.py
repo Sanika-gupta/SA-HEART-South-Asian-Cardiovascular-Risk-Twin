@@ -68,15 +68,14 @@ def main():
 
     # 2A: NHANES Cox model (THE KEY FIX)
     print("\n--- 2A: NHANES Cox Proportional Hazards ---")
-    from src.models.nhanes_cox import run_nhanes_model_pipeline
-    cox_results = run_nhanes_model_pipeline(nhanes_cohort, artifacts_dir)
+    from src.models.nhanes_cox import FEATURE_COLS, run_nhanes_model_pipeline
+    cox_results = run_nhanes_model_pipeline(nhanes_cohort, artifacts_dir, features=FEATURE_COLS)
     cph = cox_results["model"]
 
-    # 2B: LASI logistic (for comparison)
-    print("\n--- 2B: LASI Logistic Regression ---")
+    # 2B: LASI logistic (cross-sectional comparison on real LASI Wave 1)
+    print("\n--- 2B: LASI Logistic Regression (Real LASI Wave 1) ---")
     from src.models.lasi_model import train_lasi_logistic, evaluate_lasi_model, save_lasi_model
 
-    # Map LASI features to match NHANES naming
     lasi_features_available = [f for f in [
         "age", "sex", "sbp", "dbp", "bmi", "diabetes", "tobacco_current",
         "vigorous_activity", "moderate_activity", "family_hx_heart",
@@ -84,63 +83,67 @@ def main():
 
     lasi_pipeline, lasi_features = train_lasi_logistic(lasi_train, lasi_features_available)
     lasi_eval = evaluate_lasi_model(lasi_pipeline, lasi_test, lasi_features)
-    print(f"  LASI test AUC: {lasi_eval['test_auc']:.4f}")
+    print(f"  LASI test AUC (prevalent heart disease): {lasi_eval['test_auc']:.4f} (n={lasi_eval['n_test']:,})")
     save_lasi_model(lasi_pipeline, lasi_features, artifacts_dir)
 
-    # 2C: Transfer NHANES to LASI
-    print("\n--- 2C: NHANES Transfer to LASI ---")
+    # 2C: Transfer NHANES to LASI (cross-sectional prevalent heart disease check)
+    print("\n--- 2C: NHANES Transfer Check on Real LASI Wave 1 ---")
     from src.models.transfer import transfer_risk, compare_directions
 
-    # Map LASI columns to match NHANES features
-    lasi_for_transfer = lasi_test.rename(columns={"tobacco_current": "smoking"}).copy()
-    if "smoking" not in lasi_for_transfer.columns and "tobacco_current" in lasi_test.columns:
-        lasi_for_transfer["smoking"] = lasi_test["tobacco_current"]
+    lasi_for_transfer = lasi_test.copy()
     if "smoking" not in lasi_for_transfer.columns:
-        lasi_for_transfer["smoking"] = 0
+        if "tobacco_current" in lasi_for_transfer.columns:
+            lasi_for_transfer["smoking"] = lasi_for_transfer["tobacco_current"]
+        else:
+            lasi_for_transfer["smoking"] = 0
 
-    lasi_target_prev = lasi_full["heart_disease"].mean() if "heart_disease" in lasi_full.columns else 0.07
+    lasi_target_prev = float(lasi_full["heart_disease"].dropna().mean()) if "heart_disease" in lasi_full.columns else 0.034
     transfer_df = transfer_risk(cph, lasi_for_transfer, target_prevalence=lasi_target_prev)
     print(f"  Transferred risk: mean={transfer_df['nhanes_risk_10yr'].mean():.4f}")
     print(f"  Risk bands: {transfer_df['nhanes_risk_band'].value_counts().to_dict()}")
 
+    # Align indices across both evaluations
+    common_idx = transfer_df.index.intersection(lasi_eval["index"])
+    lasi_pred_series = pd.Series(lasi_eval["predictions"], index=lasi_eval["index"]).loc[common_idx]
+    transfer_aligned = transfer_df.loc[common_idx]
+
     # Compare directions
-    if "heart_disease" in lasi_test.columns:
-        lasi_preds = lasi_eval["predictions"]
+    if "heart_disease" in transfer_aligned.columns:
         direction = compare_directions(
-            pd.Series(lasi_preds),
-            transfer_df["nhanes_risk_10yr"],
-            lasi_test["sbp"],
+            lasi_pred_series,
+            transfer_aligned["nhanes_risk_10yr"],
+            transfer_aligned["sbp"],
         )
         print(f"\n  SBP-Risk Correlation:")
         print(f"    LASI model:    r={direction['lasi_sbp_correlation']:.4f} ({direction['lasi_direction']})")
         print(f"    NHANES transfer: r={direction['nhanes_sbp_correlation']:.4f} ({direction['nhanes_direction']})")
 
     # ================================================================
-    # PHASE 3: VALIDATION
+    # PHASE 3: CROSS-SECTIONAL LASI CHECK (PREVALENT HEART DISEASE)
     # ================================================================
     print("\n" + "=" * 70)
-    print("PHASE 3: VALIDATION")
+    print("PHASE 3: CROSS-SECTIONAL CHECK ON REAL LASI WAVE 1")
     print("=" * 70)
 
-    if "heart_disease" in lasi_test.columns:
-        y_true = lasi_test["heart_disease"].values
-        nhanes_preds = transfer_df["nhanes_risk_10yr"].values
-        lasi_preds_arr = np.array(lasi_preds)
+    if "heart_disease" in transfer_aligned.columns:
+        y_true = transfer_aligned["heart_disease"].astype(int).values
+        nhanes_preds = transfer_aligned["nhanes_risk_10yr"].values
+        lasi_preds_arr = lasi_pred_series.values
 
-        # Discrimination
-        print("\n--- 3A: Discrimination (AUC) ---")
+        # Discrimination against prevalent heart disease
+        print("\n--- 3A: Prevalent Heart Disease Discrimination (AUC) ---")
         from src.validation.discrimination import auc_with_ci
-        nhanes_auc = auc_with_ci(y_true, nhanes_preds)
-        lasi_auc = auc_with_ci(y_true, lasi_preds_arr)
-        age_preds = lasi_test["age"].values / 90.0
-        age_auc = auc_with_ci(y_true, age_preds)
+        nhanes_auc = auc_with_ci(y_true, nhanes_preds, n_bootstrap=200)
+        lasi_auc = auc_with_ci(y_true, lasi_preds_arr, n_bootstrap=200)
+        age_preds = transfer_aligned["age"].values / 120.0
+        age_auc = auc_with_ci(y_true, age_preds, n_bootstrap=200)
 
-        print(f"  Age-only AUC:      {age_auc['auc']:.4f} [{age_auc['ci_low']:.4f}-{age_auc['ci_high']:.4f}]")
-        print(f"  LASI logistic AUC: {lasi_auc['auc']:.4f} [{lasi_auc['ci_low']:.4f}-{lasi_auc['ci_high']:.4f}]")
+        print(f"  Age-only AUC:        {age_auc['auc']:.4f} [{age_auc['ci_low']:.4f}-{age_auc['ci_high']:.4f}]")
+        print(f"  LASI logistic AUC:   {lasi_auc['auc']:.4f} [{lasi_auc['ci_low']:.4f}-{lasi_auc['ci_high']:.4f}]")
         print(f"  NHANES transfer AUC: {nhanes_auc['auc']:.4f} [{nhanes_auc['ci_low']:.4f}-{nhanes_auc['ci_high']:.4f}]")
 
         # Calibration
-        print("\n--- 3B: Calibration ---")
+        print("\n--- 3B: Calibration (Recalibrated to LASI Prevalence) ---")
         from src.validation.calibration import full_calibration_report
         cal_nhanes = full_calibration_report(y_true, nhanes_preds)
         print(f"  NHANES transfer E/O: {cal_nhanes['eo_ratio']['eo_ratio']:.3f}")
@@ -174,8 +177,8 @@ def main():
         print("\n--- 3E: Fairness Analysis ---")
         from src.validation.fairness import fairness_report, age_band
         groups = pd.DataFrame({
-            "sex": lasi_test["sex"].map({0: "Female", 1: "Male"}),
-            "age_band": age_band(lasi_test["age"]),
+            "sex": transfer_aligned["sex"].map({0: "Female", 1: "Male"}),
+            "age_band": age_band(transfer_aligned["age"]),
         })
         fairness = fairness_report(y_true, nhanes_preds, groups)
         print(f"  Subgroups evaluated: {fairness['summary']['n_subgroups_evaluated']}")
@@ -209,27 +212,42 @@ def main():
     print("SAVING RESULTS")
     print("=" * 70)
 
-    comparison = {
+    comp_path = artifacts_dir / "model_comparison.json"
+    comparison = json.loads(comp_path.read_text()) if comp_path.exists() else {}
+    comparison.update({
+        "concordance": cox_results["evaluation"]["concordance"],
+        "n_subjects": cox_results["evaluation"]["n_participants"],
+        "n_events": cox_results["evaluation"]["n_events"],
+        "features": list(cph.params_.index),
+        "hazard_ratios": {
+            f: cox_results["evaluation"]["coefficients"][f]["HR"] for f in cph.params_.index
+        },
         "nhanes_cox": {
             "concordance": cox_results["evaluation"]["concordance"],
             "sbp_hr": cox_results["evaluation"]["sbp_hr"],
             "sbp_direction_correct": cox_results["evaluation"]["sbp_direction_correct"],
         },
         "monotonicity": {"passed": n_pass, "total": n_total},
-    }
+    })
 
-    if "heart_disease" in lasi_test.columns:
-        comparison["discrimination"] = {
+    if "heart_disease" in transfer_aligned.columns:
+        existing_lasi = comparison.get("lasi_prevalent_check", {})
+        existing_lasi.update({
+            "note": "LASI Wave 1 single-visit cross-sectional check against prevalent chronic heart disease (not a 10-year prospective validation)",
+            "n_full": int(len(lasi_full)),
+            "n_test_evaluated": int(len(transfer_aligned)),
+            "n_events_test": int(y_true.sum()),
             "age_only_auc": age_auc,
             "lasi_logistic_auc": lasi_auc,
             "nhanes_transfer_auc": nhanes_auc,
-        }
-        comparison["nri"] = {"categorical": cat_nri, "continuous": cont_nri}
+            "nri_vs_age_only": {"categorical": cat_nri, "continuous": cont_nri},
+        })
+        comparison["lasi_prevalent_check"] = existing_lasi
 
-    with open(artifacts_dir / "model_comparison.json", "w") as f:
+    with open(comp_path, "w") as f:
         json.dump(comparison, f, indent=2, default=str)
 
-    print(f"\nResults saved to {artifacts_dir / 'model_comparison.json'}")
+    print(f"\nResults saved to {comp_path}")
     print("\n" + "=" * 70)
     print("PIPELINE COMPLETE")
     print("=" * 70)
