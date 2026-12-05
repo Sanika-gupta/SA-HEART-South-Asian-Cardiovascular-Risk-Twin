@@ -225,7 +225,7 @@ def aggregate_chromosome_scores(score_files: list[Path]) -> pd.DataFrame:
 
 
 def z_normalize_prs(scores: pd.Series) -> pd.Series:
-    """Z-normalize PRS (preserves the students' approach from NB4/NB7)."""
+    """Z-normalize PRS (same approach as our earlier notebooks NB4/NB7)."""
     mean = scores.mean()
     std = scores.std()
     if std < 1e-10:

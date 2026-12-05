@@ -4,7 +4,7 @@ Unified single-patient scorer — combines all models into one API.
 Scores a patient with: NHANES transfer, LASI logistic, WHO chart.
 Returns risk from each model, risk band, and SHAP-like feature attributions.
 
-Pattern adapted from students' nb9a_patient_scoring.py.
+Pattern adapted from our earlier nb9a_patient_scoring.py.
 """
 
 from __future__ import annotations

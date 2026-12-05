@@ -2,7 +2,7 @@
 Multi-PGS comparison — scores multiple CAD polygenic risk scores and ranks
 them by ancestry bias magnitude.
 
-Goes beyond the students' single-score approach to a systematic audit of
+Extends our earlier single-score approach to a systematic audit of
 which PRS transfers best to South Asian populations.
 """
 

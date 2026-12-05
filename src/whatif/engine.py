@@ -156,7 +156,7 @@ class NHANESCoxEngine:
 
     def _risk_from_features(self, features: dict) -> float:
         x = np.array([features.get(f, 0) for f in self.features])
-        lp = x @ self.cph.params_.values
+        lp = (x - self.cph._norm_mean.values) @ self.cph.params_.values
         risk = 1.0 - self.s0 ** np.exp(lp)
         return float(np.clip(risk, 0.0, 1.0))
 

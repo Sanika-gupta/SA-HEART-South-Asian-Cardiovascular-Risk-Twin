@@ -21,9 +21,10 @@ export default function About() {
           <thead><tr><th>Role</th><th>Name</th></tr></thead>
           <tbody>
             <tr><td>Guide</td><td>Dr. Sapna V. Mewundi</td></tr>
-            <tr><td>Student</td><td>Saanvi</td></tr>
-            <tr><td>Student</td><td>Sakshi</td></tr>
-            <tr><td>Student</td><td>Sakshi V.</td></tr>
+            <tr><td>Member</td><td>Karan Kumar Bhojwani</td></tr>
+            <tr><td>Member</td><td>Saanvi Kakkar</td></tr>
+            <tr><td>Member</td><td>Sanika Gupta</td></tr>
+            <tr><td>Member</td><td>Shrest Kumar</td></tr>
           </tbody>
         </table>
       </div>

@@ -30,7 +30,7 @@ OUTCOME = "heart_disease"
 
 
 def load_lasi_csv(path: Path) -> pd.DataFrame:
-    """Load LASI data from pre-processed CSV (if students provide it)."""
+    """Load LASI data from pre-processed CSV (if available)."""
     df = pd.read_csv(path)
     print(f"Loaded LASI CSV: {len(df):,} rows, {len(df.columns)} columns")
     return df

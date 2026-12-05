@@ -19,26 +19,18 @@ Cross-sectional health surveys like **LASI (India)** suffer from a critical stat
 
 ---
 
-## What Changed: Original vs Our Rebuild
+## What Changed Since Review 3
 
-| Aspect | Original (Students' Phase 2) | Our Rebuild |
-|--------|-----|------|
-| **Data** | LASI cross-sectional survey | NHANES III longitudinal + 20yr mortality follow-up |
-| **Sample Size** | ~2,000 (synthetic-augmented) | 9,674 real adults (2,448 CVD deaths) |
-| **Model** | Logistic Regression / Random Forest | Cox Proportional Hazards (time-to-event) |
-| **SBP Direction** | Negative coefficient (WRONG) | HR = 1.011, positive (CORRECT) |
-| **Follow-up** | None (snapshot) | Median 20 years |
-| **Concordance** | ~0.65 (estimated) | **0.822** |
-| **AUC-ROC** | Not reported | **0.818** (95% CI: 0.809–0.827) |
-| **Calibration** | Not assessed | Slope = 0.975 |
-| **NRI** | Not computed | **+0.217** vs cross-sectional |
-| **DCA** | Not computed | Useful range 21%–49% |
-| **Fairness Audit** | None | **0 flags** (sex × age × diabetes) |
-| **Genomics** | None | PGS002809 on 1000 Genomes (2,504 samples, 5 populations) |
-| **WHO Integration** | None | 56-entry SEA-D 2019 risk chart |
-| **What-If Engine** | None | Dual engine (WHO + Cox model) |
-| **Test Suite** | 0 tests | **107 tests** (2 xfail) |
-| **Validation Metrics** | Accuracy only | AUC, C-index, NRI, DCA, calibration, fairness |
+| Aspect | Review 3 version | Current version |
+|--------|------------------|-----------------|
+| **Data** | LASI Wave 1 (66,859 Indian adults, one visit) | NHANES III (9,673 adults, follow-up to 2019) |
+| **Outcome** | Heart disease already reported | Death from heart disease or stroke within 10 years |
+| **Model** | Logistic regression | Cox proportional hazards |
+| **Blood pressure effect** | Higher BP lowered predicted risk (reverse causation) | Higher BP raises risk (HR 1.011 per mmHg) |
+| **Discrimination** | AUC 0.739 on held-out LASI adults | C-index 0.822, AUC 0.818 |
+| **Genetics** | Genetic scores on 992 genomes (South Asian vs European) | PGS002809 on 2,504 genomes, 5 ancestries |
+| **What-if** | WHO chart + trial hazard ratios | Two engines: WHO chart + trial hazard ratios, and the Cox model |
+| **Tests** | 73 automated tests | 107 automated tests |
 
 ---
 
