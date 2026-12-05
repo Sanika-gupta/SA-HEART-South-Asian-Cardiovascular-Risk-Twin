@@ -27,7 +27,7 @@ Cross-sectional health surveys like **LASI (India)** suffer from a critical stat
 | **Outcome** | Heart disease already reported | Death from heart disease or stroke within 10 years |
 | **Model** | Logistic regression | Cox proportional hazards |
 | **Blood pressure effect** | Higher BP lowered predicted risk (reverse causation) | Higher BP raises risk (HR 1.011 per mmHg) |
-| **Discrimination** | AUC 0.739 on held-out LASI adults | C-index 0.822, AUC 0.818 |
+| **Discrimination** | AUC 0.739 on held-out LASI adults | C-index 0.822, 10-year AUC 0.878 |
 | **Genetics** | Genetic scores on 992 genomes (South Asian vs European) | PGS002809 on 2,504 genomes, 5 ancestries |
 | **What-if** | WHO chart + trial hazard ratios | Two engines: WHO chart + trial hazard ratios, and the Cox model |
 | **Tests** | 73 automated tests | 107 automated tests |
