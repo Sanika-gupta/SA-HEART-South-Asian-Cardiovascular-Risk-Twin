@@ -35,12 +35,16 @@ followup = complete['followup_years'].values
 surv = cph.predict_survival_function(X, times=[10.0])
 y_pred_10yr = 1.0 - surv.values[0]
 
-# For long follow-up: use actual outcome at 10 years
-mask_10yr = (followup >= 10) | (complete['cvd_death'] == 1)
-y_true_10 = y_true[mask_10yr]
+# For 10-year evaluation: include only participants with >=10yr follow-up
+# OR who died of CVD within 10 years. Participants who died of CVD after
+# 10 years are censored (y=0) since they were event-free at the 10yr mark.
+mask_10yr = (followup >= 10) | ((complete['cvd_death'] == 1) & (followup <= 10))
+y_true_10 = np.where(
+    (y_true == 1) & (followup <= 10), 1, 0
+)[mask_10yr]
 y_pred_10 = y_pred_10yr[mask_10yr]
 print(f"\n10-year evaluation subset: {mask_10yr.sum():,} of {len(df):,}")
-print(f"  Events: {y_true_10.sum():,}, prevalence: {y_true_10.mean()*100:.1f}%")
+print(f"  10yr events: {y_true_10.sum():,}, prevalence: {y_true_10.mean()*100:.1f}%")
 
 # Also create a "flawed" baseline: logistic on cross-sectional features
 # (simulating what LASI would do — reverse causation)
@@ -128,9 +132,10 @@ from src.validation.reclassification import categorical_nri, continuous_nri, rec
 
 cat_nri = categorical_nri(y_true_10, y_pred_logistic, y_pred_10)
 print(f"  Categorical NRI: {cat_nri['total_nri']:.4f}")
-print(f"    Event NRI: {cat_nri['event_nri']:.4f}")
-print(f"    Non-event NRI: {cat_nri['nonevent_nri']:.4f}")
-print(f"    Events reclassified up: {cat_nri['events_reclassified_up']}, down: {cat_nri['events_reclassified_down']}")
+print(f"    Event NRI:     {cat_nri['event_nri']:.4f}  (events up: {cat_nri['events_reclassified_up']}, down: {cat_nri['events_reclassified_down']})")
+print(f"    Non-event NRI: {cat_nri['nonevent_nri']:.4f}  (non-events up: {cat_nri.get('nonevents_reclassified_up', 'N/A')}, down: {cat_nri.get('nonevents_reclassified_down', 'N/A')})")
+print(f"    Note: Negative event NRI is expected — Cox gives calibrated 10yr")
+print(f"    incident risk (lower absolute values) vs logistic prevalence estimates")
 
 cont_nri = continuous_nri(y_true_10, y_pred_logistic, y_pred_10)
 print(f"\n  Continuous NRI: {cont_nri['total_nri']:.4f}")

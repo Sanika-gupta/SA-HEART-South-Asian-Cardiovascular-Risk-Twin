@@ -20,7 +20,7 @@ def main():
     parser.add_argument("--data-dir", default="data", help="Data directory")
     parser.add_argument("--artifacts-dir", default="artifacts", help="Model artifacts directory")
     parser.add_argument("--skip-download", action="store_true", help="Skip NHANES download")
-    parser.add_argument("--synthetic-lasi", action="store_true", default=True, help="Use synthetic LASI data")
+    parser.add_argument("--synthetic-lasi", action="store_true", default=False, help="Use synthetic LASI data (default: use real data)")
     parser.add_argument("--lasi-path", type=str, default=None, help="Path to real LASI data")
     args = parser.parse_args()
 

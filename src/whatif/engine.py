@@ -59,7 +59,7 @@ class WHOHazardRatioEngine:
     Hazard ratios from:
     - BP reduction: BPLTTC, Lancet 2021 (HR 0.82 per 5mmHg for age 40-54,
       0.91 for age 55-74)
-    - Smoking cessation: Duncan et al., JAMA 2019 (HR 0.61)
+    - Smoking cessation: Duncan et al., JAMA 2019, Framingham cohort (HR 0.61)
     - Statin: CTT, Lancet 2010 (HR 0.78 per mmol/L LDL lowered)
     """
 
@@ -146,18 +146,10 @@ class NHANESCoxEngine:
         self.horizon = horizon
         self.features = list(cph.params_.index)
 
-        # Get baseline survival at horizon
-        baseline_sf = cph.baseline_survival_
-        if horizon in baseline_sf.index:
-            self.s0 = baseline_sf.loc[horizon].values[0]
-        else:
-            idx = baseline_sf.index.get_indexer([horizon], method="nearest")[0]
-            self.s0 = baseline_sf.iloc[idx].values[0]
-
     def _risk_from_features(self, features: dict) -> float:
-        x = np.array([features.get(f, 0) for f in self.features])
-        lp = (x - self.cph._norm_mean.values) @ self.cph.params_.values
-        risk = 1.0 - self.s0 ** np.exp(lp)
+        patient_df = pd.DataFrame([{f: features.get(f, 0) for f in self.features}])
+        surv = self.cph.predict_survival_function(patient_df, times=[self.horizon])
+        risk = 1.0 - surv.values.flatten()[0]
         return float(np.clip(risk, 0.0, 1.0))
 
     def simulate(

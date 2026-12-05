@@ -157,11 +157,13 @@ async def who_chart_lookup(age: int, sex: str, sbp: float, smoking: bool, diabet
 
 @app.get("/api/genetics")
 async def genetics_audit():
-    """PRS ancestry bias audit results."""
-    results_path = Path("artifacts") / "genetics_audit.json"
-    if results_path.exists():
-        import json
-        return json.loads(results_path.read_text())
+    """PRS ancestry comparison and bias audit results."""
+    import json
+    base = Path(__file__).resolve().parent.parent.parent / "artifacts"
+    for name in ("prs_comparison.json", "genetics_audit.json"):
+        results_path = base / name
+        if results_path.exists():
+            return json.loads(results_path.read_text())
     return {"status": "not_yet_computed", "message": "Run the genomics pipeline first"}
 
 

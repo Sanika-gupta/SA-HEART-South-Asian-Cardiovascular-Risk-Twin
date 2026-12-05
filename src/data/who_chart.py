@@ -1,9 +1,11 @@
 """
-WHO 2019 CVD Risk Chart — South Asia (SEA-D) region.
+WHO 2019 CVD Risk Chart — South Asia (SEA-D) region, laboratory-based.
 
-Implements the full 700-cell lookup table from WHO's cardiovascular risk charts
-(2019 update, Lancet Global Health). Covers 10-year CVD risk prediction using:
-age group, sex, smoking status, SBP category, diabetes status.
+Implements the 280-cell laboratory-based lookup table from WHO's cardiovascular
+risk charts (2019 update, Lancet Global Health). Uses diabetes status as a risk
+axis (lab-based version). The non-lab version uses BMI instead of diabetes.
+
+56 strata (7 age groups x 2 sex x 2 smoking x 2 diabetes) x 5 SBP categories = 280 cells.
 
 Reference: WHO CVD Risk Chart Working Group. Lancet Global Health 2019; 7: e1332–45.
 """

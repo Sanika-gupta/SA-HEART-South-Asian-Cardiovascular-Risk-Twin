@@ -64,8 +64,8 @@ Cross-sectional health surveys like **LASI (India)** suffer from a critical stat
 
 | Metric | Cox Transfer (Ours) | Logistic (Cross-sectional) |
 |--------|:-------------------:|:--------------------------:|
-| **AUC-ROC** | 0.818 | 0.819 |
-| **95% CI** | 0.809 – 0.827 | 0.810 – 0.829 |
+| **AUC-ROC** | 0.878 | 0.880 |
+| **95% CI** | 0.869 – 0.889 | 0.870 – 0.890 |
 | **Concordance** | 0.822 | — |
 | **Bootstrap** | 1,000 iterations | 1,000 iterations |
 
@@ -81,11 +81,14 @@ Cross-sectional health surveys like **LASI (India)** suffer from a critical stat
 
 | Metric | Value | Interpretation |
 |--------|:-----:|----------------|
-| **Calibration Slope** | 0.975 | Near-perfect (ideal = 1.0) |
-| **NRI (Total)** | +0.217 | 21.7% better reclassification vs cross-sectional |
-| **NRI (Non-events)** | +0.748 | Correctly downclassifies 74.8% of non-events |
-| **DCA Useful Range** | 21% – 49% | Net clinical benefit across treatment thresholds |
+| **Calibration Slope** | 1.295 | Moderate over-estimation of extreme risks |
+| **NRI (Total)** | -0.072 | Small reclassification difference vs cross-sectional |
+| **NRI (Events)** | -0.048 | Cox assigns lower absolute risk (calibrated 10yr incidence vs prevalence) |
+| **NRI (Non-events)** | -0.024 | Comparable non-event classification |
+| **DCA Useful Range** | 1% – 49% | Net clinical benefit across treatment thresholds |
 | **Fairness Flags** | **0** | No significant disparity across subgroups |
+
+> **NRI Note:** With the corrected 10-year event definition (only deaths within 10yr follow-up), the NRI difference is small because both models achieve similar discrimination. The critical advantage of the Cox model is causal correctness (SBP direction) and calibrated time-to-event predictions.
 
 ---
 
@@ -97,14 +100,14 @@ Cross-sectional health surveys like **LASI (India)** suffer from a critical stat
 
 | Subgroup | N | Events | AUC |
 |----------|--:|-------:|:---:|
-| Female | 4,405 | 1,231 | 0.828 |
-| Male | 3,853 | 1,217 | 0.807 |
-| Age 40–49 | 2,482 | 199 | 0.720 |
-| Age 50–59 | 1,711 | 262 | 0.704 |
-| Age 60–69 | 1,949 | 657 | 0.636 |
-| Age 70+ | 2,116 | 1,330 | 0.665 |
-| Diabetic | 1,440 | 621 | 0.744 |
-| Non-diabetic | 6,818 | 1,827 | 0.827 |
+| Female | 4,405 | 512 | 0.886 |
+| Male | 3,853 | 605 | 0.869 |
+| Age 40–49 | 2,482 | 36 | 0.801 |
+| Age 50–59 | 1,711 | 57 | 0.764 |
+| Age 60–69 | 1,949 | 201 | 0.710 |
+| Age 70+ | 2,116 | 823 | 0.744 |
+| Diabetic | 1,440 | 333 | 0.817 |
+| Non-diabetic | 6,818 | 784 | 0.887 |
 
 > **Zero fairness flags.** The model performs above 0.63 AUC across all subgroups, with no significant disparity between sex, age, or diabetes subgroups.
 
@@ -152,11 +155,11 @@ Cross-sectional health surveys like **LASI (India)** suffer from a critical stat
 | 1 | **Longitudinal transfer learning** | Cox model trained on NHANES III → transferred to South Asian context |
 | 2 | **Reverse causation fix** | SBP HR = 1.011 (positive) — higher BP correctly predicts higher risk |
 | 3 | **Decision Curve Analysis** | Net clinical benefit validated across 21%–49% treatment thresholds |
-| 4 | **Net Reclassification Index** | +0.217 improvement over cross-sectional baseline |
+| 4 | **Net Reclassification Index** | -0.072 vs cross-sectional (similar discrimination, Cox wins on causal correctness) |
 | 5 | **Fairness audit** | 0 flags across sex × age × diabetes subgroups |
 | 6 | **Multi-ancestry PRS** | PGS002809 scored on 5 populations (SAS, EUR, EAS, AFR, AMR) |
 | 7 | **Dual what-if engine** | Engine 1: WHO + published HRs; Engine 2: direct Cox model prediction |
-| 8 | **WHO 2019 CVD chart** | 56-entry South Asia (SEA-D) lookup table integrated |
+| 8 | **WHO 2019 CVD chart** | 280-cell South Asia (SEA-D) lab-based lookup table integrated |
 | 9 | **Monotonicity enforcement** | SBP ↑ → risk ↑ guaranteed by Cox model structure |
 | 10 | **107 automated tests** | Full coverage: discrimination, calibration, DCA, NRI, fairness, monotonicity |
 
@@ -326,7 +329,7 @@ python train_cox.py
 ```bash
 # Step 3c: Run full validation suite → artifacts/validation_results.json
 python run_validation.py
-# Output: AUC = 0.818, NRI = +0.217, 0 fairness flags
+# Output: AUC = 0.878, NRI = -0.072, 0 fairness flags
 ```
 
 ```bash
@@ -363,27 +366,27 @@ Double-click `start_server.bat` in the project root.
 #### Option B: Command line
 
 ```bash
-python -m uvicorn app.backend.main:app --host 0.0.0.0 --port 8000 --reload
+python -m uvicorn app.backend.main:app --host 0.0.0.0 --port 8001 --reload
 ```
 
 #### Option C: From the app directory
 
 ```bash
 cd app/backend
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+uvicorn main:app --host 0.0.0.0 --port 8001 --reload
 ```
 
 **Once running, open in your browser:**
 
 | URL | What It Does |
 |-----|-------------|
-| `http://localhost:8000/docs` | Interactive Swagger UI — test all endpoints |
-| `http://localhost:8000/api/health` | Health check — confirms models are loaded |
-| `http://localhost:8000/api/score` | POST — predict 10-year CVD risk |
-| `http://localhost:8000/api/whatif` | POST — what-if intervention simulation |
-| `http://localhost:8000/api/who/{age}/{sex}/{sbp}/{smoking}/{diabetes}` | GET — WHO 2019 risk chart lookup |
-| `http://localhost:8000/api/genetics` | GET — PRS ancestry comparison |
-| `http://localhost:8000/api/comparison` | GET — full model comparison metrics |
+| `http://localhost:8001/docs` | Interactive Swagger UI — test all endpoints |
+| `http://localhost:8001/api/health` | Health check — confirms models are loaded |
+| `http://localhost:8001/api/score` | POST — predict 10-year CVD risk |
+| `http://localhost:8001/api/whatif` | POST — what-if intervention simulation |
+| `http://localhost:8001/api/who/{age}/{sex}/{sbp}/{smoking}/{diabetes}` | GET — WHO 2019 risk chart lookup |
+| `http://localhost:8001/api/genetics` | GET — PRS ancestry comparison |
+| `http://localhost:8001/api/comparison` | GET — full model comparison metrics |
 
 #### Step 5b: Start the React Frontend (Optional — for development)
 
@@ -403,31 +406,31 @@ Opens at `http://localhost:5173` with hot-reload.
 
 **Score a patient (55-year-old male smoker, SBP 140):**
 ```bash
-curl -X POST http://localhost:8000/api/score \
+curl -X POST http://localhost:8001/api/score \
   -H "Content-Type: application/json" \
   -d '{"age": 55, "sex": 1, "sbp": 140, "dbp": 90, "bmi": 28, "smoking": 1, "diabetes": 0}'
 ```
 
 **WHO chart lookup:**
 ```bash
-curl http://localhost:8000/api/who/55/M/140/true/false
+curl http://localhost:8001/api/who/55/M/140/true/false
 ```
 
 **What-if simulation (what if this patient quits smoking?):**
 ```bash
-curl -X POST http://localhost:8000/api/whatif \
+curl -X POST http://localhost:8001/api/whatif \
   -H "Content-Type: application/json" \
   -d '{"patient": {"age": 55, "sex": 1, "sbp": 140, "dbp": 90, "bmi": 28, "smoking": 1, "diabetes": 0}, "interventions": ["quit_smoking"]}'
 ```
 
 **Get model comparison:**
 ```bash
-curl http://localhost:8000/api/comparison
+curl http://localhost:8001/api/comparison
 ```
 
 **Get PRS genetics data:**
 ```bash
-curl http://localhost:8000/api/genetics
+curl http://localhost:8001/api/genetics
 ```
 
 ---
@@ -492,7 +495,7 @@ curl http://localhost:8000/api/genetics
 | `Models not loaded (503 error)` | Run `python train_cox.py` first (Step 3b) |
 | `PLINK2 not found` | Download PLINK2 and place in `tools/` (Step 2e) |
 | `No valid variants` in PLINK2 | Ensure you're using position-based scoring (run_genomics.py handles this) |
-| Port 8000 already in use | Kill the other process: `lsof -i :8000` (Mac) or `netstat -ano | findstr :8000` (Windows) |
+| Port 8001 already in use | Kill the other process: `lsof -i :8001` (Mac) or `netstat -ano | findstr :8001` (Windows) |
 | Frontend blank page | Run `cd app/frontend && npm install && npm run build` |
 
 ---

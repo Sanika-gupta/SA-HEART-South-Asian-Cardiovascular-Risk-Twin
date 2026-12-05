@@ -50,19 +50,9 @@ def transfer_risk(
     if n_before != n_after:
         print(f"  Dropped {n_before - n_after} rows with missing features")
 
-    # Compute linear predictor: beta . x
-    lp = X.values @ cph.params_.values
-
-    # Get baseline survival at horizon
-    baseline_sf = cph.baseline_survival_
-    if horizon in baseline_sf.index:
-        s0 = baseline_sf.loc[horizon].values[0]
-    else:
-        idx = baseline_sf.index.get_indexer([horizon], method="nearest")[0]
-        s0 = baseline_sf.iloc[idx].values[0]
-
-    # 10-year risk: 1 - S_0(t)^exp(lp)
-    risk = 1.0 - s0 ** np.exp(lp)
+    # Use lifelines predict_survival_function to get properly centered predictions
+    surv = cph.predict_survival_function(X, times=[horizon])
+    risk = 1.0 - surv.values.flatten()
 
     # Recalibrate if target prevalence provided
     if target_prevalence is not None and target_prevalence > 0:
