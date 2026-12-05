@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environment
+venv/
+.venv/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Data (large files — download separately)
+data/raw/*.dat
+data/raw/*.DAT
+data/genomics/vcf/
+data/genomics/*.csv
+tools/plink2.exe
+
+# Pytest
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Logs
+*.log
+
+# Temporary scripts
+debug_*.py
+fix_*.py
+aggregate_prs.py
+smoke_test_api.py
+test_api_e2e.py
+node_modules/  
+*.zip  
+/figures/
+notebooks/  
