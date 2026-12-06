@@ -117,8 +117,7 @@ export default function ModelComparison() {
                       <td style={{ fontWeight: 600 }}>{fmt(disc.cox_transfer.auc, 4)}</td>
                       <td>{fmt(disc.cox_transfer.ci_low, 4)} – {fmt(disc.cox_transfer.ci_high, 4)}</td>
                       <td>
-                        n = {(Number(disc.cox_transfer.n_pos || 0) + Number(disc.cox_transfer.n_neg || 0)).toLocaleString()}
-                        {' '}({Number(disc.cox_transfer.n_pos || 0).toLocaleString()} events)
+                        n = {Number(val?.n_10yr_eval ?? 0).toLocaleString()} ({Number(val?.n_events_10yr ?? 0).toLocaleString()} events)
                       </td>
                     </tr>
                   )}
@@ -128,7 +127,7 @@ export default function ModelComparison() {
                       <td style={{ fontWeight: 600 }}>{fmt(disc.logistic_crosssectional.auc, 4)}</td>
                       <td>{fmt(disc.logistic_crosssectional.ci_low, 4)} – {fmt(disc.logistic_crosssectional.ci_high, 4)}</td>
                       <td>
-                        n = {(Number(disc.logistic_crosssectional.n_pos || 0) + Number(disc.logistic_crosssectional.n_neg || 0)).toLocaleString()}
+                        n = {Number(val?.n_10yr_eval ?? 0).toLocaleString()}
                       </td>
                     </tr>
                   )}

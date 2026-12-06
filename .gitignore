@@ -53,3 +53,5 @@ node_modules/
 *.zip  
 /figures/  
 notebooks/  
+
+!app/frontend/dist/

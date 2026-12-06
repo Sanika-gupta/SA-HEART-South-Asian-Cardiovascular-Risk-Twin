@@ -129,7 +129,7 @@ export default function WhatIf() {
 
   return (
     <div>
-      <h1>What-If Simulation</h1>
+      <h1>What-if</h1>
       <p style={{ color: 'var(--muted)', marginBottom: 24 }}>
         Explore how lifestyle changes and medications reduce cardiovascular risk.
         Powered by two independent engines: WHO 2019 non-laboratory chart + published RCT hazard ratios,

@@ -1,118 +1,103 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, PatientInput } from '../api/client';
+import IndiaNote from '../components/IndiaNote';
+
+type NumField = 'age' | 'sbp' | 'dbp' | 'bmi';
+const RANGES: Record<NumField, [number, number, string, string]> = {
+  age: [40, 90, 'years', 'Age'],
+  sbp: [70, 250, 'mmHg', 'Systolic BP (top number)'],
+  dbp: [30, 150, 'mmHg', 'Diastolic BP (bottom number)'],
+  bmi: [12, 60, 'kg/m²', 'BMI'],
+};
+const EXAMPLE: PatientInput = { age: 63, sex: 1, sbp: 180, dbp: 110, bmi: 25, smoking: 0, diabetes: 1 };
 
 export default function RiskAssessment() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [form, setForm] = useState<PatientInput>({
-    age: 55, sex: 1, sbp: 140, dbp: 85, bmi: 25,
-    smoking: 0, diabetes: 0,
-  });
+  const [form, setForm] = useState<PatientInput>({ age: 55, sex: 1, sbp: 140, dbp: 85, bmi: 25, smoking: 0, diabetes: 0 });
 
-  const update = (field: keyof PatientInput, value: number) =>
-    setForm(prev => ({ ...prev, [field]: value }));
+  const update = (field: keyof PatientInput, value: number) => setForm(prev => ({ ...prev, [field]: value }));
+  const outOfRange = (f: NumField) => {
+    const v = form[f] as number; const [lo, hi] = RANGES[f];
+    return Number.isNaN(v) || v < lo || v > hi;
+  };
+  const anyBad = (Object.keys(RANGES) as NumField[]).some(outOfRange) || form.dbp >= form.sbp;
 
   const submit = async () => {
-    setLoading(true);
-    setError('');
+    if (anyBad) { setError('Please fix the highlighted values first.'); return; }
+    setLoading(true); setError('');
     try {
       const result = await api.score(form);
       sessionStorage.setItem('lastResult', JSON.stringify(result));
       navigate('/result');
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Unknown error');
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   };
+
+  const num = (f: NumField, step = 1) => {
+    const [lo, hi, unit, label] = RANGES[f];
+    return (
+      <div className="form-group">
+        <label>{label} <span className="range-hint">{lo}–{hi} {unit}</span></label>
+        <input type="number" min={lo} max={hi} step={step} value={Number.isNaN(form[f]) ? '' : form[f]}
+          style={outOfRange(f) ? { borderColor: '#f87171' } : undefined}
+          onChange={e => update(f, e.target.value === '' ? NaN : +e.target.value)} />
+        {outOfRange(f) && <div className="field-err">Please enter a value between {lo} and {hi} {unit}.</div>}
+      </div>
+    );
+  };
+  const seg = (f: 'sex' | 'smoking' | 'diabetes', label: string, opts: [string, number][]) => (
+    <div className="form-group">
+      <label>{label}</label>
+      <div className="seg">
+        {opts.map(([t, v]) => (
+          <button key={t} type="button" className={form[f] === v ? 'on' : ''} onClick={() => update(f, v)}>{t}</button>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <div>
-      <h1>Risk Assessment</h1>
-      <p style={{ color: 'var(--muted)', marginBottom: 24 }}>
-        Enter patient details to compute 10-year cardiovascular risk.
+      <h1>Risk check</h1>
+      <p className="small" style={{ marginBottom: 20 }}>
+        Seven answers. The allowed range is shown next to each box. Values outside it get a clear message instead of a wrong answer.
       </p>
-
       <div className="grid grid-2">
         <div className="card">
-          <h3>Demographics</h3>
-          <div className="form-group">
-            <label>Age (40-90)</label>
-            <input type="number" min={40} max={90} value={form.age}
-              onChange={e => update('age', +e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label>Sex</label>
-            <select value={form.sex} onChange={e => update('sex', +e.target.value)}>
-              <option value={0}>Female</option>
-              <option value={1}>Male</option>
-            </select>
-          </div>
-          <div className="form-group">
-            <label>BMI (kg/m&sup2;)</label>
-            <input type="number" min={12} max={60} step={0.1} value={form.bmi}
-              onChange={e => update('bmi', +e.target.value)} />
-          </div>
+          {num('age')}
+          {seg('sex', 'Sex', [['Male', 1], ['Female', 0]])}
+          {num('sbp')}
+          {num('dbp')}
+          {form.dbp >= form.sbp && <div className="field-err">The bottom number should be lower than the top number.</div>}
         </div>
-
         <div className="card">
-          <h3>Clinical Measurements</h3>
-          <div className="form-group">
-            <label>Systolic BP (mmHg)</label>
-            <input type="number" min={70} max={250} value={form.sbp}
-              onChange={e => update('sbp', +e.target.value)} />
+          {num('bmi', 0.1)}
+          {seg('smoking', 'Smokes now?', [['Yes', 1], ['No', 0]])}
+          {seg('diabetes', 'Diabetes?', [['Yes', 1], ['No', 0]])}
+          <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" onClick={submit} disabled={loading}>
+              {loading ? 'Working…' : 'See my risk →'}
+            </button>
+            <button className="btn" type="button" onClick={() => setForm(EXAMPLE)}>
+              Load an example (63, diabetic, BP 180/110)
+            </button>
           </div>
-          <div className="form-group">
-            <label>Diastolic BP (mmHg)</label>
-            <input type="number" min={30} max={150} value={form.dbp}
-              onChange={e => update('dbp', +e.target.value)} />
-          </div>
-        </div>
-
-        <div className="card">
-          <h3>Risk Factors</h3>
-          <div className="form-group">
-            <label>Current Smoker</label>
-            <select value={form.smoking} onChange={e => update('smoking', +e.target.value)}>
-              <option value={0}>No</option>
-              <option value={1}>Yes</option>
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Diabetes</label>
-            <select value={form.diabetes} onChange={e => update('diabetes', +e.target.value)}>
-              <option value={0}>No</option>
-              <option value={1}>Yes</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="card">
-          <h3>Optional Labs</h3>
-          <div className="form-group">
-            <label>Total Cholesterol (mg/dL)</label>
-            <input type="number" min={100} max={400}
-              value={form.total_cholesterol ?? ''}
-              onChange={e => update('total_cholesterol', +e.target.value || undefined as any)} />
-          </div>
-          <div className="form-group">
-            <label>HDL Cholesterol (mg/dL)</label>
-            <input type="number" min={20} max={120}
-              value={form.hdl ?? ''}
-              onChange={e => update('hdl', +e.target.value || undefined as any)} />
-          </div>
+          {error && <p className="field-err" style={{ marginTop: 12, fontSize: 14 }}>{error}</p>}
         </div>
       </div>
 
-      {error && <p style={{ color: 'var(--danger)', marginTop: 16 }}>{error}</p>}
-
-      <div style={{ marginTop: 24 }}>
-        <button className="btn btn-primary" onClick={submit} disabled={loading}>
-          {loading ? 'Computing...' : 'Calculate Risk'}
-        </button>
+      <div className="card exp" style={{ marginTop: 20 }}>
+        <h3>What this gives you</h3>
+        <p>
+          Your chance of <b>dying from heart disease or stroke in the next 10 years</b>. The model learned how risk unfolds by
+          following thousands of adults for about 20 years. The official WHO South Asia chart is always shown next to it.
+        </p>
       </div>
+      <div style={{ marginTop: 20 }}><IndiaNote compact /></div>
     </div>
   );
 }
