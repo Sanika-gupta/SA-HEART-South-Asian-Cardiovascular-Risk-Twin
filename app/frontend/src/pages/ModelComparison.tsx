@@ -28,7 +28,6 @@ export default function ModelComparison() {
   const disc = val?.discrimination;
   const cal = val?.calibration;
   const dca = val?.dca;
-  const nri = val?.nri;
   const fairness = val?.fairness;
   const coxHr = data?.hazard_ratios as Record<string, number> | undefined;
   const nhanesCox = data?.nhanes_cox;
@@ -44,7 +43,7 @@ export default function ModelComparison() {
       <h1>Model Comparison</h1>
       <p style={{ color: 'var(--muted)', marginBottom: 24 }}>
         Head-to-head evaluation on NHANES III longitudinal follow-up (discrimination, calibration,
-        Decision Curve Analysis, Net Reclassification Index, fairness) plus single-visit cross-sectional
+        Decision Curve Analysis, fairness) plus single-visit cross-sectional
         check on real LASI Wave 1 prevalent heart disease.
       </p>
 
@@ -192,38 +191,6 @@ export default function ModelComparison() {
               </div>
             )}
           </div>
-
-          {nri && (
-            <div className="card" style={{ marginBottom: 24 }}>
-              <h2>Net Reclassification Index (NRI)</h2>
-              <p style={{ marginBottom: 12, color: 'var(--muted)', fontSize: 14 }}>
-                WHO/NHANES Cox reclassification breakdown (Pencina et al., 2008). Event NRI shows correctly up-classified cases; negative total NRI stems from non-event migration across fixed 5%/10%/20% chart thresholds.
-              </p>
-              <table>
-                <thead>
-                  <tr><th>Metric</th><th>Total NRI</th><th>Event NRI</th><th>Non-Event NRI</th></tr>
-                </thead>
-                <tbody>
-                  {nri.categorical && (
-                    <tr>
-                      <td>Categorical NRI (5%, 10%, 20% thresholds)</td>
-                      <td style={{ fontWeight: 600 }}>{fmt(nri.categorical.total_nri, 4)}</td>
-                      <td>{fmt(nri.categorical.event_nri, 4)}</td>
-                      <td>{fmt(nri.categorical.nonevent_nri, 4)}</td>
-                    </tr>
-                  )}
-                  {nri.continuous && (
-                    <tr>
-                      <td>Continuous NRI</td>
-                      <td style={{ fontWeight: 600 }}>{fmt(nri.continuous.total_nri, 4)}</td>
-                      <td>{fmt(nri.continuous.event_nri, 4)}</td>
-                      <td>{fmt(nri.continuous.nonevent_nri, 4)}</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
 
           {fairness?.subgroups && (
             <div className="card" style={{ marginBottom: 24 }}>

@@ -47,7 +47,6 @@ export default function Evidence() {
       category: 'Validation Methodology',
       items: [
         { name: 'Vickers & Elkin, 2006', desc: 'Decision Curve Analysis. Net benefit = TP/N - FP/N x t/(1-t).' },
-        { name: 'Pencina et al., 2008', desc: 'Net Reclassification Index (event and non-event reclassification components).' },
       ],
     },
     {

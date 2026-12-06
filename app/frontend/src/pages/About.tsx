@@ -36,7 +36,7 @@ export default function About() {
           <li><strong>Frontend:</strong> React 18, TypeScript, Vite</li>
           <li><strong>Data:</strong> NHANES III (CDC), LASI Wave 1 (IIPS), WHO 2019 Non-Lab South Asia Chart</li>
           <li><strong>Genomics:</strong> 1000 Genomes Phase 3, PGS002809 (PGS Catalog), PLINK2</li>
-          <li><strong>Validation:</strong> 10-year AUC-ROC, calibration slope/E-O, DCA, NRI, fairness, automated pytest suite</li>
+          <li><strong>Validation:</strong> 10-year AUC-ROC, calibration slope/E-O, DCA, fairness, automated pytest suite</li>
         </ul>
       </div>
 
@@ -45,7 +45,6 @@ export default function About() {
         <ol style={{ paddingLeft: 20, lineHeight: 2 }}>
           <li>NHANES III longitudinal survival modeling (avoids cross-sectional reverse causation)</li>
           <li>Decision Curve Analysis (clinical net benefit across thresholds)</li>
-          <li>Net Reclassification Index with event/non-event decomposition</li>
           <li>Automated clinical monotonicity checks</li>
           <li>1000 Genomes Phase 3 multi-ancestry PRS audit (PGS002809, 203/205 variants)</li>
           <li>Subgroup fairness evaluation across sex, age bands, and diabetes</li>
