@@ -1,4 +1,8 @@
 """
+NOTE: NOT USED. Planned comparison only; no score other than PGS002809 was run,
+and the metadata below is not verified (PGS000296 is described in the report as
+the South-Asian-validated score, Wang 2020). Nothing in the app or results uses this file.
+
 Multi-PGS comparison — scores multiple CAD polygenic risk scores and ranks
 them by ancestry bias magnitude.
 

@@ -69,11 +69,11 @@ export default function Genetics() {
             </div>
 
             <div className="card">
-              <h3>Ancestry Bias Assessment</h3>
-              <div style={{ fontSize: 40, fontWeight: 700, margin: '8px 0', color: 'var(--success)' }}>
-                {data!.bias_severity || 'COMPUTED'}
+              <h3>Score Distribution Check (SAS vs EUR)</h3>
+              <div style={{ fontSize: 40, fontWeight: 700, margin: '8px 0', color: 'inherit' }}>
+                Similar distributions
               </div>
-              <p style={{ fontSize: 14, marginBottom: 16 }}>{data!.recommendation}</p>
+              <p style={{ fontSize: 14, marginBottom: 16 }}>South Asian and European genomes have similar PGS002809 score distributions. This compares scores only; it does not show that the score predicts heart risk equally well in South Asians, and it is not used in the risk number.</p>
 
               <table>
                 <tbody>
@@ -100,7 +100,7 @@ export default function Genetics() {
                 <tr>
                   <td>Effect Size (Cohen&apos;s d)</td>
                   <td style={{ fontWeight: 600 }}>{fmt(data!.cohens_d, 4)}</td>
-                  <td>Negligible SAS–EUR mean shift for multi-ancestry PGS002809</td>
+                  <td>Small SAS–EUR mean difference in PGS002809 scores (distribution only)</td>
                 </tr>
                 <tr>
                   <td>Welch&apos;s t-test</td>
@@ -120,7 +120,7 @@ export default function Genetics() {
             <div className="card">
               <h3>EUR-Calibrated Risk Quintile Distribution Across Superpopulations</h3>
               <p style={{ color: 'var(--muted)', fontSize: 14, marginBottom: 12 }}>
-                Percentage of individuals in each 1000 Genomes superpopulation falling into EUR-defined quintiles (Q1 lowest – Q5 highest).
+                Percentage of individuals in each 1000 Genomes superpopulation falling into quintiles cut on all 2,504 genomes pooled (Q1 lowest – Q5 highest).
               </p>
               <table>
                 <thead>
